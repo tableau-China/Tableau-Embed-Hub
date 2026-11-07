@@ -1,5 +1,9 @@
 import type { TeamRole } from '@/stores/org-store'
 
+// 带 .ts 后缀的相对路径：本文件会被 `node scripts/check-*.mjs` 直接 import。
+// Node 不补扩展名，也不认 Vite 的 `@/` 别名。
+import { FEATURE_ROUTES } from '../features/registry.ts'
+
 /**
  * 权限配置 —— 页面/动作权限目录 + 角色 + 默认授权矩阵（授权体系的**唯一定义源**）
  *
@@ -128,61 +132,8 @@ export const ROUTE_CATALOG = [
     defaultRoles: ['team-admin', 'analyst', 'viewer'],
     required: true, // 团队首页：关掉后团队成员进门即「无权访问」，必须保留
   },
-  {
-    key: 'page.favorites',
-    to: '/t/$teamSlug/favorites',
-    scope: 'team',
-    group: 'general',
-    labelKey: 'nav.favorites',
-    defaultRoles: ['team-admin', 'analyst', 'viewer'],
-  },
-  {
-    key: 'page.recents',
-    to: '/t/$teamSlug/recents',
-    scope: 'team',
-    group: 'general',
-    labelKey: 'nav.recents',
-    defaultRoles: ['team-admin', 'analyst', 'viewer'],
-  },
-  {
-    key: 'page.workbooks',
-    to: '/t/$teamSlug/workbooks',
-    scope: 'team',
-    group: 'general',
-    labelKey: 'nav.workbooks',
-    defaultRoles: ['team-admin', 'analyst', 'viewer'],
-  },
-  {
-    key: 'page.views',
-    to: '/t/$teamSlug/views',
-    scope: 'team',
-    group: 'general',
-    labelKey: 'nav.views',
-    defaultRoles: ['team-admin', 'analyst', 'viewer'],
-  },
-  {
-    // Tableau 站点用户与角色（0.13）：**唯一能改 Tableau 的页面**。
-    // 导航上属于团队工作区（与 workbooks/views 同组），但数据是站点级的 —— 不随团队切换而变。
-    // 默认 **fail-closed（defaultRoles 为空 = 仅系统管理员可见）**：团队岗位是本应用的分组概念，
-    // 不该让某个团队的管理员顺带拿到整个 Tableau 站点的用户管理权（那会改到别的团队的人）。
-    // 需要放开时在 /permissions 的团队岗位列显式勾选。
-    key: 'page.tableau.users',
-    to: '/t/$teamSlug/tableau/users',
-    scope: 'team',
-    group: 'general',
-    labelKey: 'nav.tableauUsers',
-    defaultRoles: [],
-  },
-  {
-    // 定时计划与运行情况（0.13）：只读监控，默认与 workbooks/views 一样给三个团队岗位。
-    // 与上一行的差别是有意的：看"提取有没有跑失败"是日常工作，改别人的站点角色是管理动作。
-    key: 'page.tableau.schedules',
-    to: '/t/$teamSlug/tableau/schedules',
-    scope: 'team',
-    group: 'general',
-    labelKey: 'nav.tableauSchedules',
-    defaultRoles: ['team-admin', 'analyst', 'viewer'],
-  },
+  // 可选功能（当前是 Tableau）。去掉功能 = 改 src/features/registry.ts，不要在这里逐条删。
+  ...FEATURE_ROUTES,
   /* —— 跨团队页面（无 slug）：按全局身份求值 —— */
   {
     // AI 对话页：模板作为「AI 应用起点」的样板页。

@@ -26,13 +26,13 @@ import {
   TABLEAU_SITE_ROLES,
   isTableauSiteRole,
   siteRoleFailureKey,
-} from '@/lib/tableau-site-roles'
-import { TableauApiError } from '@/lib/tableau-rest'
+} from '@/features/tableau/lib/tableau-site-roles'
+import { TableauApiError } from '@/features/tableau/lib/tableau-rest'
 import {
   SITE_USERS_QUERY_KEY,
   updateSiteUserRole,
   type TableauSiteUser,
-} from '@/lib/tableau-users-api'
+} from '@/features/tableau/lib/tableau-users-api'
 import { useSiteRoleLabel } from '@/features/tableau/use-site-role-label'
 
 /**

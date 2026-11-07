@@ -1,6 +1,6 @@
 import { SignJWT } from 'jose'
 
-import { TABLEAU_CONFIG } from '@/config/tableau'
+import { TABLEAU_CONFIG } from '@/features/tableau/config'
 
 /**
  * JWT 的 \`scp\` 允许值 —— **只列本项目真正用到的**（写全 210 个官方值没有意义，

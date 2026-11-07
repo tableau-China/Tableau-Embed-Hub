@@ -1,3 +1,4 @@
+// Tableau feature route. Remove this file together with src/features/tableau — steps are in src/features/registry.ts.
 import { createFileRoute } from '@tanstack/react-router'
 import { useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -5,8 +6,8 @@ import { Star } from 'lucide-react'
 
 import { Card, CardContent } from '@/components/ui/card'
 import { ThumbnailCard } from '@/components/thumbnail-card'
-import { favoritesExternalStore, removeFavorite } from '@/lib/view-store'
-import { resolvedViewPreviewQueryOptions } from '@/lib/tableau-api'
+import { favoritesExternalStore, removeFavorite } from '@/features/tableau/lib/view-store'
+import { resolvedViewPreviewQueryOptions } from '@/features/tableau/lib/tableau-api'
 
 export const Route = createFileRoute('/t/$teamSlug/favorites')({
   component: FavoritesPage,

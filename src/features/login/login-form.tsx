@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from '@tanstack/react-router'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/components/ui/sonner'
+
+import { authenticate, type AuthFailure } from '@/lib/auth'
+import { useOrgStore } from '@/stores/org-store'
 
 import type { FieldIssue } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
@@ -30,15 +33,20 @@ import { PaperField } from './paper-field'
  * 设计稿的「全屏」摆放给表单加了一层半透明面板（`.auth` 的 panel 分支），因为背景是图，
  * 纯文字压上去对比度不可控；居中与左图右栏两种摆放则不需要面板。
  *
- * ## 当前是「UI 模板」阶段（见 docs/login-setup.md）
+ * ## 模板会话（见 docs/login-setup.md）
  *
- * - 提交**不做鉴权**：点「Sign in」只提示「尚未接入鉴权后端」，不会跳转、也不会伪造一个会话
- *   （纯前端伪造登录态是安全剧场，本模板明确不做）；
+ * - 提交用 `authenticate()` 对目录里的登录名和演示口令做校验，成功后写入本标签页会话并跳转；
  * - 验证码**只是占位**：不生成、不校验（服务端校验才是唯一有意义的做法）；
  * - 第三方登录**只做入口**：按配置里的启用状态显示，点击提示尚未接入（不拼接 OAuth 跳转链接）。
  *
- * 接后端时要改的只有本文件的 handleSubmit / 验证码区 / 第三方按钮三处，其余不用动。
+ * 接后端时要改的是 `src/lib/auth.ts`，以及本文件的验证码区 / 第三方按钮。
  */
+const FAILURE_MESSAGE: Record<AuthFailure, string> = {
+  unknown: 'login.unknownUser',
+  frozen: 'login.frozen',
+  'bad-password': 'login.badPassword',
+}
+
 export type LoginFormSurface = 'bare' | 'panel'
 
 export function LoginForm({
@@ -52,10 +60,13 @@ export function LoginForm({
   surface?: LoginFormSurface
 }) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { redirect } = useSearch({ from: '/login' })
   const form = useFormTouch<'username' | 'password'>()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [captcha, setCaptcha] = useState('')
+  const [failure, setFailure] = useState<AuthFailure | null>(null)
 
   const enabledProviders = OAUTH_PROVIDERS.filter((meta) => config.providers[meta.id].enabled)
 
@@ -68,8 +79,21 @@ export function LoginForm({
     event.preventDefault()
     form.submit()
     if (usernameIssue || passwordIssue) return
-    // 没有鉴权后端：如实说明，而不是假装登录成功
-    toast.info(t('login.uiOnly'))
+    const result = authenticate(useOrgStore.getState().users, username, password)
+    if (!result.ok) {
+      setFailure(result.reason)
+      return
+    }
+    const users = useOrgStore.getState().users
+    const accepted = useOrgStore.getState().setCurrentUser(result.userId)
+    if (!accepted) {
+      setFailure('frozen')
+      return
+    }
+    setFailure(null)
+    const name = users.find((u) => u.id === result.userId)?.name ?? username.trim()
+    toast.success(t('login.signedIn', { name }))
+    void navigate({ href: redirect ?? '/' })
   }
 
   return (
@@ -103,7 +127,10 @@ export function LoginForm({
           id="login-username"
           label={t('login.username')}
           value={username}
-          onChange={setUsername}
+          onChange={(value) => {
+            setFailure(null)
+            setUsername(value)
+          }}
           onBlur={() => form.touch('username')}
           issue={form.shows('username') ? usernameIssue : null}
           autoComplete="username"
@@ -115,9 +142,18 @@ export function LoginForm({
           label={t('login.password')}
           type="password"
           value={password}
-          onChange={setPassword}
+          onChange={(value) => {
+            setFailure(null)
+            setPassword(value)
+          }}
           onBlur={() => form.touch('password')}
-          issue={form.shows('password') ? passwordIssue : null}
+          issue={
+            form.shows('password') && passwordIssue
+              ? passwordIssue
+              : failure
+                ? { level: 'error', message: t(FAILURE_MESSAGE[failure]) }
+                : null
+          }
           autoComplete="current-password"
           placeholder={t('login.passwordPlaceholder')}
         />
@@ -200,9 +236,9 @@ export function LoginForm({
       )}
 
       <div className="mt-6 grid gap-2">
-        <Button asChild variant="link" className="text-muted-foreground h-auto p-0 font-mono text-[10px] tracking-[0.1em] uppercase">
-          <Link to="/">{t('login.continueAnyway')}</Link>
-        </Button>
+        <p className="text-muted-foreground text-center font-mono text-[10px] leading-relaxed tracking-[0.04em]">
+          {t('login.demoHint')}
+        </p>
         <p className="text-muted-foreground text-center font-mono text-[10px] tracking-[0.04em]">
           {t('login.footerNote')}
         </p>

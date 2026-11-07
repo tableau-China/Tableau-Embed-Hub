@@ -20,13 +20,13 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useListFilters } from '@/hooks/use-list-filters'
-import { workbookRefQueryOptions } from '@/lib/tableau-api'
+import { workbookRefQueryOptions } from '@/features/tableau/lib/tableau-api'
 import {
   backgroundJobsQueryOptions,
   extractRefreshTasksQueryOptions,
   jobDetailQueryOptions,
   subscriptionsQueryOptions,
-} from '@/lib/tableau-tasks-api'
+} from '@/features/tableau/lib/tableau-tasks-api'
 import {
   formatDuration,
   jobStatusLabelKey,
@@ -36,7 +36,7 @@ import {
   type BackgroundJob,
   type ExtractRefreshTask,
   type JobStatusTier,
-} from '@/lib/tableau-tasks'
+} from '@/features/tableau/lib/tableau-tasks'
 import { formatDateTime } from '@/lib/utils'
 import { useCadenceText } from '@/features/tableau/use-cadence-text'
 

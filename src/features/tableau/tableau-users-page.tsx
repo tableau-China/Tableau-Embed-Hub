@@ -19,14 +19,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { TABLEAU_CONFIG } from '@/config/tableau'
+import { TABLEAU_CONFIG } from '@/features/tableau/config'
 import { useListFilters } from '@/hooks/use-list-filters'
-import { TABLEAU_SITE_ROLES, isTableauSiteRole } from '@/lib/tableau-site-roles'
+import { TABLEAU_SITE_ROLES, isTableauSiteRole } from '@/features/tableau/lib/tableau-site-roles'
 import {
   findSignedInUser,
   siteUsersQueryOptions,
   type TableauSiteUser,
-} from '@/lib/tableau-users-api'
+} from '@/features/tableau/lib/tableau-users-api'
 import { formatDateTime } from '@/lib/utils'
 import { ChangeSiteRoleDialog } from '@/features/tableau/change-site-role-dialog'
 import { SiteRoleBadge } from '@/features/tableau/site-role-badge'

@@ -29,6 +29,8 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
+import { seedDemoSession } from './lib/seed-session.mjs'
+
 const PORT = 4326
 const DEBUG_PORT = 9339
 const BASE = `http://127.0.0.1:${PORT}`
@@ -665,6 +667,7 @@ async function main() {
   const cdp = await connectCDP(target.webSocketDebuggerUrl)
   await cdp.send('Page.enable')
   await cdp.send('Runtime.enable')
+  await seedDemoSession(cdp, BASE)
 
   for (const c of CASES) {
     try {

@@ -1,3 +1,4 @@
+// Tableau feature route. Remove this file together with src/features/tableau — steps are in src/features/registry.ts.
 import { createFileRoute, Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
@@ -9,17 +10,17 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { TableauEmbed } from '@/components/tableau/tableau-embed'
-import { TABLEAU_CONFIG, buildViewUrl } from '@/config/tableau'
+import { TableauEmbed } from '@/features/tableau/components/tableau-embed'
+import { TABLEAU_CONFIG, buildViewUrl } from '@/features/tableau/config'
 import {
   fetchViewDetail,
   fetchWorkbooks,
   fetchWorkbookViews,
   type TableauView,
   type TableauWorkbook,
-} from '@/lib/tableau-api'
-import { addRecent, getRecents, isFavorite, toggleFavorite, useFavorites } from '@/lib/view-store'
-import { resolveInitialViewSearch } from '@/lib/view-entry'
+} from '@/features/tableau/lib/tableau-api'
+import { addRecent, getRecents, isFavorite, toggleFavorite, useFavorites } from '@/features/tableau/lib/view-store'
+import { resolveInitialViewSearch } from '@/features/tableau/lib/view-entry'
 
 export const Route = createFileRoute('/t/$teamSlug/views')({
   validateSearch: (search: Record<string, unknown>) => ({

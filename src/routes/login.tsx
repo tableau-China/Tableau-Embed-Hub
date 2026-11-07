@@ -14,5 +14,11 @@ import { LoginPage } from '@/features/login/login-page'
  */
 export const Route = createFileRoute('/login')({
   staticData: { layout: 'bare' },
+  validateSearch: (search: Record<string, unknown>) => {
+    const raw = typeof search.redirect === 'string' ? search.redirect : ''
+    // 只接受站内相对路径，避免登录后被带到外部地址。
+    const safe = raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/login')
+    return { redirect: safe ? raw : undefined }
+  },
   component: LoginPage,
 })

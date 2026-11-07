@@ -1,3 +1,4 @@
+// Tableau feature route. Remove this file together with src/features/tableau — steps are in src/features/registry.ts.
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -20,8 +21,8 @@ import {
   previewImageQueryOptions,
   workbooksQueryOptions,
   type TableauWorkbook,
-} from '@/lib/tableau-api'
-import { isFavorite, toggleFavorite, useFavorites } from '@/lib/view-store'
+} from '@/features/tableau/lib/tableau-api'
+import { isFavorite, toggleFavorite, useFavorites } from '@/features/tableau/lib/view-store'
 
 export const Route = createFileRoute('/t/$teamSlug/workbooks')({
   component: WorkbooksPage,

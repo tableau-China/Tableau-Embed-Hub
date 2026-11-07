@@ -3,10 +3,10 @@ import { TableauViz } from '@tableau/embedding-api'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle } from 'lucide-react'
 
-import { TABLEAU_CONFIG } from '@/config/tableau'
+import { TABLEAU_CONFIG } from '@/features/tableau/config'
 import { logger } from '@/lib/logger'
 import { cn } from '@/lib/utils'
-import { createTableauJwt } from '@/lib/tableau-jwt'
+import { createTableauJwt } from '@/features/tableau/lib/tableau-jwt'
 
 type EmbedStatus = 'idle' | 'loading' | 'ready' | 'error'
 

@@ -1,5 +1,5 @@
-import { TABLEAU_CONFIG } from '@/config/tableau'
-import { createTableauJwt, type TableauScope } from '@/lib/tableau-jwt'
+import { TABLEAU_CONFIG } from '@/features/tableau/config'
+import { createTableauJwt, type TableauScope } from '@/features/tableau/lib/tableau-jwt'
 import { queryClient } from '@/lib/query-client'
 
 /**

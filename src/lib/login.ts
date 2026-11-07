@@ -8,8 +8,8 @@
  *
  * ## 边界（本模板是纯前端，两条都要说在前面）
  *
- * - **登录页目前只是 UI 模板**：提交不做鉴权、验证码不校验（见 docs/login-setup.md）。
- *   接后端时替换 `src/features/login/login-form.tsx` 的提交处即可，本文件的形状不用改。
+ * - **登录校验在 `src/lib/auth.ts`**：对目录里的用户名和演示口令做校验，会话写在本标签页。
+ *   验证码仍不校验。接后端时替换 `auth.ts`，本文件的配置形状不用改。
  * - **provider 配置不收集 Client Secret**：浏览器里保存 Secret 毫无安全性可言 ——
  *   它必然随 bundle 发给所有人，而 OAuth 的授权码换 token 本来就必须在后端做。
  *   因此「启用但没填 Client ID」只是 **warning**（按钮先做展示），不是 error，不会拦住保存。

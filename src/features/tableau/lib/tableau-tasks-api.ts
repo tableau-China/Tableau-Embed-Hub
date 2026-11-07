@@ -7,7 +7,7 @@ import {
   TABLEAU_PAGE_SIZE,
   tableauRetry,
   type TableauPage,
-} from '@/lib/tableau-rest'
+} from '@/features/tableau/lib/tableau-rest'
 import {
   parseBackgroundJob,
   parseExtractRefreshTask,
@@ -17,7 +17,7 @@ import {
   type BackgroundJobDetail,
   type ExtractRefreshSubscription,
   type ExtractRefreshTask,
-} from '@/lib/tableau-tasks'
+} from '@/features/tableau/lib/tableau-tasks'
 
 /**
  * Tableau **定时计划与后台作业**（REST 能力域 `site-tasks`）。

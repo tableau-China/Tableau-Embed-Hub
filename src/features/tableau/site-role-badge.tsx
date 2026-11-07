@@ -1,5 +1,5 @@
 import { Badge } from '@/components/ui/badge'
-import { siteRoleTier, type SiteRoleTier } from '@/lib/tableau-site-roles'
+import { siteRoleTier, type SiteRoleTier } from '@/features/tableau/lib/tableau-site-roles'
 import { useSiteRoleLabel } from '@/features/tableau/use-site-role-label'
 
 /**

@@ -29,6 +29,8 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
+import { seedDemoSession } from './lib/seed-session.mjs'
+
 import './lib/alias-loader.mjs'
 
 const { USER_STATUSES, USER_STATUS_LABEL_KEYS } = await import('../src/stores/org-store.ts')
@@ -696,6 +698,7 @@ async function main() {
   const cdp = await connectCDP(target.webSocketDebuggerUrl)
   await cdp.send('Page.enable')
   await cdp.send('Runtime.enable')
+  await seedDemoSession(cdp, BASE)
 
   for (const c of CASES) {
     try {

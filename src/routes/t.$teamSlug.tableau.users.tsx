@@ -1,3 +1,4 @@
+// Tableau feature route. Remove this file together with src/features/tableau — steps are in src/features/registry.ts.
 import { createFileRoute } from '@tanstack/react-router'
 
 import { TableauUsersPage } from '@/features/tableau/tableau-users-page'

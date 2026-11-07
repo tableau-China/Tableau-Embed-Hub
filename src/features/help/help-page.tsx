@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 
 import { ConfigStatusCard } from '@/components/config-status-card'
+import { FeatureExtras } from '@/features/registry-ui'
 import { DescriptionList } from '@/components/description-list'
 import { NoteCallout } from '@/components/note-callout'
 import { PageContainer } from '@/components/page-container'
@@ -141,7 +142,8 @@ export function HelpPage() {
 
       {/* ============================ 环境自检 ============================ */}
       {/* clone 之后第一个问题「我现在连的是谁的站点」在这里回答；配置项见 .env.example */}
-      <ConfigStatusCard />
+        <ConfigStatusCard />
+        <FeatureExtras />
 
       {/* ============================ 核心功能 ============================ */}
       <Card>

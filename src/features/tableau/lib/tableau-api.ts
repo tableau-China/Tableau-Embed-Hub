@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 
-import { TABLEAU_CONFIG } from '@/config/tableau'
+import { TABLEAU_CONFIG } from '@/features/tableau/config'
 import {
   apiGet,
   apiRequest,
@@ -8,7 +8,7 @@ import {
   tableauRetry,
   TableauApiError,
   TableauAuthError,
-} from '@/lib/tableau-rest'
+} from '@/features/tableau/lib/tableau-rest'
 
 /**
  * 本模块固定使用传输层的 **content 能力域**（工作簿/视图/预览图；scope 与 0.7.0 起完全一致）。

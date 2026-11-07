@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/components/ui/sonner'
-import { ChevronsUpDown, CircleHelp, RefreshCcw, UserRound } from 'lucide-react'
+import { ChevronsUpDown, CircleHelp, LogOut, RefreshCcw, UserRound } from 'lucide-react'
 import { Link, useNavigate } from '@tanstack/react-router'
 
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -41,6 +41,7 @@ export function UserMenu() {
   const members = useOrgStore((s) => s.members)
   const currentUserId = useOrgStore((s) => s.currentUserId)
   const setCurrentUser = useOrgStore((s) => s.setCurrentUser)
+  const endSession = useOrgStore((s) => s.endSession)
   // 当前 URL 指向的团队（切换身份后据此判断是否需要换团队）
   const urlTeam = useCurrentTeam()
   // 个人资料页的准入：入口在这里而不在侧边栏，但仍按同一套权限判定（无权则不显示入口）
@@ -190,6 +191,18 @@ export function UserMenu() {
             <div className="px-3 py-1.5 text-xs text-muted-foreground">
               {t('users.switchHint')}
             </div>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              data-user-menu="sign-out"
+              className="gap-2 p-2"
+              onClick={() => {
+                endSession()
+                void navigate({ to: '/login', search: { redirect: undefined }, replace: true })
+              }}
+            >
+              <LogOut className="size-4" />
+              <span className="flex-1 truncate">{t('users.signOut')}</span>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

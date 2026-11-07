@@ -2,19 +2,13 @@ import { Link, useLocation } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import {
   Blocks,
-  BookOpen,
   Building2,
-  CalendarClock,
   CircleHelp,
-  Clock,
   KeyRound,
   LayoutDashboard,
   Mail,
-  MonitorPlay,
   ShieldCheck,
   Sparkles,
-  Star,
-  UserCog,
   UserRound,
   Users,
   type LucideIcon,
@@ -37,6 +31,7 @@ import { TeamSwitcher } from '@/components/org/team-switcher'
 import { UserMenu } from '@/components/org/user-menu'
 import { APP_NAME, APP_VERSION } from '@/config/app'
 import { ROUTE_CATALOG, ROUTE_ENTRIES, type NavGroup, type RouteKey } from '@/config/permissions'
+import { FEATURE_NAV_ICONS } from '@/features/registry-ui'
 import { useTeamSlug } from '@/hooks/use-current-team'
 import { useCan } from '@/hooks/use-permissions'
 import { teamScopedPath } from '@/lib/team-context'
@@ -93,13 +88,7 @@ const GLOBAL_NAV = ROUTE_CATALOG.filter(
  */
 const ICONS: Record<RouteKey, LucideIcon> = {
   'page.dashboard': LayoutDashboard,
-  'page.favorites': Star,
-  'page.recents': Clock,
-  'page.workbooks': BookOpen,
-  'page.views': MonitorPlay,
-  // 站点级管理：用户与角色用「人 + 齿轮」，计划用「日历 + 时钟」——避免与工作簿/视图类图标混淆
-  'page.tableau.users': UserCog,
-  'page.tableau.schedules': CalendarClock,
+  ...FEATURE_NAV_ICONS,
   'page.ai': Sparkles,
   'page.users': Users,
   'page.teams': Building2,

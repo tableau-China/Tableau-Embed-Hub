@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
-import { WEEKDAY_LABEL_KEYS, describeCadence, type TaskSchedule } from '@/lib/tableau-tasks'
+import { WEEKDAY_LABEL_KEYS, describeCadence, type TaskSchedule } from '@/features/tableau/lib/tableau-tasks'
 
 /**
  * 把 Tableau 的 schedule 频率翻成一句人话（提取任务表与订阅表共用）。

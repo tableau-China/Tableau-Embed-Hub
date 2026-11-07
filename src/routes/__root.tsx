@@ -1,10 +1,11 @@
-import { createRootRoute, Outlet, useRouterState } from '@tanstack/react-router'
+import { createRootRoute, Outlet, redirect, useRouterState } from '@tanstack/react-router'
 
 import { AppSidebar } from '@/components/app-sidebar'
 import { RouteErrorFallback } from '@/components/error-boundary'
 import { Header } from '@/components/header'
 import { GlobalRouteGate } from '@/components/route-guard'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import { readSessionUserId } from '@/lib/session'
 
 /**
  * 路由级版面开关：某条路由要**跳出 App shell** 时，在自己的路由选项里声明
@@ -23,6 +24,17 @@ declare module '@tanstack/react-router' {
 }
 
 export const Route = createRootRoute({
+  beforeLoad: ({ location }) => {
+    // 登录页是裸布局，必须在没有会话时也能打开。其余路径都要先有本标签页的会话。
+    if (location.pathname === '/login') return
+    if (readSessionUserId() != null) return
+    const next = `${location.pathname}${location.searchStr}`
+    throw redirect({
+      to: '/login',
+      search: { redirect: next.startsWith('/login') ? undefined : next },
+      replace: true,
+    })
+  },
   component: RootComponent,
   /** 根布局渲染异常兜底：展示带 errorId 的错误页而不是白屏（外层还有 AppErrorBoundary） */
   errorComponent: RouteErrorFallback,

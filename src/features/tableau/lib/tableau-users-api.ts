@@ -7,7 +7,7 @@ import {
   TABLEAU_PAGE_SIZE,
   tableauRetry,
   type TableauPage,
-} from '@/lib/tableau-rest'
+} from '@/features/tableau/lib/tableau-rest'
 
 /**
  * Tableau **站点用户**（REST 能力域 `site-users`）。

@@ -1,4 +1,4 @@
-import type { ViewRef } from '@/lib/view-store'
+import type { ViewRef } from '@/features/tableau/lib/view-store'
 
 /**
  * 「无参数打开 /views」时的落点解析（纯函数，便于单测）。

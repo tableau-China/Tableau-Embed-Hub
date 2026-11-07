@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+import { clearSession, writeSessionUserId } from '@/lib/session'
 import { STORAGE_PREFIX } from '@/lib/storage-migration'
 
 /**
@@ -433,6 +434,8 @@ interface OrgState {
    * **被冻结的用户无法登录** —— 返回 false，调用方负责提示原因。
    */
   setCurrentUser: (userId: number) => boolean
+  /** 结束当前标签页的登录。组织数据保留，只清掉「现在是谁」。 */
+  endSession: () => void
   /**
    * 切换当前团队。返回 false = 被拒（不是该团队成员，或团队已冻结而当前用户不是系统管理员）。
    */
@@ -564,6 +567,7 @@ export const useOrgStore = create<OrgState>()(
         const user = users.find((u) => u.id === userId)
         // 冻结（status: disabled）的账号无法登录 —— 演示态的“登录”就是切换身份，这里同样拦住
         if (!user || user.status !== 'active') return false
+        writeSessionUserId(userId)
         set({
           currentUserId: userId,
           activeTeamId: resolveActiveTeamId(
@@ -575,6 +579,11 @@ export const useOrgStore = create<OrgState>()(
           ),
         })
         return true
+      },
+
+      endSession: () => {
+        clearSession()
+        set({ currentUserId: null })
       },
 
       setActiveTeam: (teamId) => {
