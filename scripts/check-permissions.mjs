@@ -25,12 +25,12 @@
  * 不改动那份已通过的 17 用例套件。
  */
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-import { seedDemoSession } from './lib/seed-session.mjs'
+import { resetStorage, seedDemoSession } from './lib/seed-session.mjs'
 
 import {
   ACTION_CATALOG,
@@ -128,8 +128,40 @@ async function assertPortsFree() {
 
 const staticFailures = []
 
-if (ACTION_CATALOG.length > 0) {
-  staticFailures.push('本版尚未落地按钮级权限，ACTION_CATALOG 应为空（如已落地请更新本脚本）')
+/** en-US 词典拍平（用于校验动作权限的 labelKey 真的存在，避免权限页渲染出裸 key） */
+const dictionary = (() => {
+  const flatten = (obj, prefix = '') =>
+    Object.entries(obj).reduce((acc, [k, v]) => {
+      const key = prefix ? `${prefix}.${k}` : k
+      if (v && typeof v === 'object' && !Array.isArray(v)) Object.assign(acc, flatten(v, key))
+      else acc[key] = v
+      return acc
+    }, {})
+  const file = join(fileURLToPath(new URL('..', import.meta.url)), 'src/i18n/locales/en-US/common.json')
+  return flatten(JSON.parse(readFileSync(file, 'utf8')))
+})()
+
+// 按钮级权限已落地：ACTION_CATALOG 至少登记「新建用户」「重置口令」两条示范，
+// 并逐条校验「action.* 命名 + owner 必须是已登记页面 + 文案 key 必须存在于词典」。
+if (ACTION_CATALOG.length === 0) {
+  staticFailures.push('ACTION_CATALOG 不应为空（本版至少登记 action.users.create / resetPassword）')
+}
+const actionKeys = new Set()
+for (const action of ACTION_CATALOG) {
+  if (actionKeys.has(action.key)) staticFailures.push(`动作权限键重复：${action.key}`)
+  actionKeys.add(action.key)
+  if (!action.key.startsWith('action.')) {
+    staticFailures.push(`动作权限键应以 action. 开头：${action.key}`)
+  }
+  if (!ROUTE_CATALOG.some((e) => e.key === action.owner)) {
+    staticFailures.push(`动作 ${action.key} 的 owner 未在路由目录登记：${action.owner}`)
+  }
+  if (!dictionary[action.labelKey]) {
+    staticFailures.push(`动作 ${action.key} 的 labelKey 不在词典里：${action.labelKey}`)
+  }
+}
+for (const required of ['action.users.create', 'action.users.resetPassword']) {
+  if (!actionKeys.has(required)) staticFailures.push(`缺少示范动作权限：${required}`)
 }
 
 const seenKeys = new Set()
@@ -434,8 +466,9 @@ const CASES = [
       const rows = await page.evaluate(
         `new Set([...document.querySelectorAll('[data-perm-key]')].map(el => el.getAttribute('data-perm-key'))).size`,
       )
-      if (rows !== ROUTE_CATALOG.length) {
-        failures.push(`矩阵行数应为 ${ROUTE_CATALOG.length}，实际 ${rows}`)
+      const expectedRows = ROUTE_CATALOG.length + ACTION_CATALOG.length
+      if (rows !== expectedRows) {
+        failures.push(`矩阵行数应为 ${expectedRows}（页面 ${ROUTE_CATALOG.length} + 动作 ${ACTION_CATALOG.length}），实际 ${rows}`)
       }
       const note = await page.evaluate(
         `document.body.innerText.includes('New pages default to System-Admin-only')`,
@@ -747,11 +780,11 @@ const CASES = [
   },
   {
     // 侧边栏顺序属于「产品决定」而非样式细节，用用例钉住整个 Config 分组：
-    // **系统配置在前（SMTP → 登录页）、组件页在后（Components）**。
+    // **系统配置在前（第三方登录 → SMTP → 登录页）、组件页在后（Components）**。
     // 顺序沿革：v0.12.0 加入登录页；v0.14.4 起 Help 移出侧边栏、改挂左下角用户菜单
     //（Help 是收尾页：核心功能 / 版本 / 第三方版权），故分组只剩三项。
     // 组内其它条目（将来新增的）不影响结论，但顺序错位会立刻报出来。
-    name: '侧边栏 Config 分组顺序：SMTP → 登录页 → Components',
+    name: '侧边栏 Config 分组顺序：第三方登录 → SMTP → 登录页 → Components',
     path: '/t/acme_hq',
     custom: async (page) => {
       const order = await page.evaluate(`(() => {
@@ -763,7 +796,7 @@ const CASES = [
         return [...target.querySelectorAll('a[href]')].map((a) => a.getAttribute('href'))
       })()`)
       if (order === null) return ['侧边栏里未找到 Config 分组']
-      const expected = ['/config/smtp', '/config/login', '/components']
+      const expected = ['/config/third-party', '/config/smtp', '/config/login', '/components']
       // /help 自 v0.14.4 起 navHidden（入口在左下角用户菜单），不在侧边栏 Config 分组内
       const picked = order.filter((href) => expected.includes(href) || href === '/help')
       if (JSON.stringify(picked) !== JSON.stringify(expected)) {
@@ -826,7 +859,7 @@ async function runCase(cdp, c) {
 
   // 回到种子状态：清空持久化（含权限矩阵与身份）
   await navigate(cdp, '/t/acme_hq', { expectPath: '/t/acme_hq' })
-  await cdp.evaluate(`localStorage.clear()`)
+  await resetStorage(cdp)
   await navigate(cdp, '/t/acme_hq', { expectPath: '/t/acme_hq' })
 
   try {

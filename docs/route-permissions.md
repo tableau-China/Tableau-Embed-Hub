@@ -92,18 +92,21 @@
 - `Admin only`（灰）—— 目录里 `defaultRoles` 为空，**设计上**只有系统管理员可见（如 `permissions` 自身与 `config/smtp`）；
 - `No role`（红）—— 目录声明了默认角色但当前无人有权，属**真缺口**（升级后新增页面最常见）。
 
-## 5. 按钮级权限（命名空间已预留，本版未实现）
+## 5. 按钮级权限（v0.15.0 起已落地，含两条示范）
 
 约定：`action.<页面分支>.<动作>`，例如 `action.workbooks.create`、`action.users.create`。
 
 **为什么单独开 `action.*` 分支**：授权支持通配。若把动作写成 `page.workbooks.create`，一条 `page.workbooks.*`（本意是「workbooks 分支下的页面」）会顺带把动作权限一起授出去 —— 页面可见 ≠ 允许操作。两个分支互不命中，可分别收紧。
 
-落地步骤：
+**已登记（示范两条）**：`action.users.create`（添加用户）、`action.users.resetPassword`（重置密码），owner 均为 `page.users`。
 
-1. 在 `ACTION_CATALOG` 登记 `{ key, owner, labelKey }`（`owner` = 所属页面权限键）；
-2. 把 `ActionKey` 从 `never` 改成 `(typeof ACTION_CATALOG)[number]['key']` —— `PermissionKey` 自动扩展，所有 `useCan()` 调用点立刻获得类型检查；
-3. 页面里用 `const can = useCan(); can('action.workbooks.create')` 控制按钮（隐藏或禁用按场景定，建议**破坏性操作禁用 + 提示原因**，非破坏性操作隐藏）；
-4. 权限页会自动把动作行嵌到所属页面行下面（渲染结构已就绪，`scopeOfPermission()` 保证动作与页面按同一角色判定）。
+新增一条动作：
+
+1. 在 `ACTION_CATALOG` 登记 `{ key, owner, labelKey }`（`owner` = 所属页面权限键）——`ActionKey` 由目录自动派生（`(typeof ACTION_CATALOG)[number]['key']`），`PermissionKey` 随之扩展，所有 `useCan()` 调用点立刻获得类型检查；
+2. 页面里用 `const can = useCan(); can('action.workbooks.create')` 控制按钮（隐藏或禁用按场景定，建议**破坏性操作禁用 + 提示原因**，非破坏性操作隐藏）；
+3. 不需要动权限页：`/permissions` 会自动把动作行嵌到所属页面行下面（`scopeOfPermission()` 保证动作与页面按同一角色判定），整列「All / Clear」也会一并覆盖动作键。
+
+> 默认授权：动作条目**没有** `defaultRoles` 字段，因此只授给系统管理员（恒为 `*`）。要让某个团队岗位也能操作，在权限页对角色勾选对应动作键即可。
 
 ## 6. 接后端时的迁移形状
 

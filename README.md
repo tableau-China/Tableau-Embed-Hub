@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml/badge.svg)](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-0.14.8-informational.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.15.0-informational.svg)](./CHANGELOG.md)
 [![React 19](https://img.shields.io/badge/React-19-087ea4.svg)](https://react.dev)
 [![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178c6.svg)](https://www.typescriptlang.org)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8.svg)](https://tailwindcss.com)
@@ -15,7 +15,7 @@
 ## 把 Tableau 的分析嵌进你自己的产品，而不是把用户赶去 Tableau
 
 开源的**多团队管理后台 + Tableau 嵌入可视化起点**：团队作用域路由（`/t/{slug}/...`）、页面级权限、
-登录页模板、SMTP 配置、AI 对话页、部署样例全部已接线，克隆下来就能改成你自己的东西。
+中文默认的三语界面、标准数据表、命令面板、zod 表单契约、国内账号流、登录页模板、SMTP 配置、AI 对话页、部署样例全部已接线，克隆下来就能改成你自己的东西。
 基于 shadcn/ui + Tailwind CSS v4 + Radix UI + TanStack **从零构建** —— 不是别的模板的 fork。
 
 ### 核心设计一览
@@ -34,7 +34,7 @@
 
 #### 权限模型：角色 × 路由矩阵，fail-closed 默认
 
-权限体系是一张**角色 × 路由的勾选矩阵**，在 `/permissions` 页配置。新增页面只需在路由目录登记一行，就自动进入这套体系——侧边栏、路由守卫、权限页三处都读同一份目录。**fail-closed 默认**：未登记的页面一律拦截，避免权限盲区。
+权限体系是一张**角色 × 页面（+ 按钮级动作）的勾选矩阵**，在 `/permissions` 页配置；动作键走独立的 `action.*` 命名空间，页面可见 ≠ 允许操作。新增页面只需在路由目录登记一行，就自动进入这套体系——侧边栏、路由守卫、权限页三处都读同一份目录。**fail-closed 默认**：未登记的页面一律拦截，避免权限盲区。
 
 ![权限矩阵：system-admin / team-admin / analyst / viewer 四角色对应不同页面访问权限](docs/images/permissions-matrix.png)
 
@@ -46,10 +46,10 @@
 
 ### 实际效果
 
-![多团队工作台：左侧 General / AI / Settings / Config 四组导航，右侧是当前团队的工作台与最近动态](docs/images/dashboard.png)
+![多团队工作台：左侧 General / AI / Settings / Config 四组导航，右侧是当前团队的快捷入口、待处理事项与团队概览](docs/images/dashboard.png)
 
 **当前状态**：Phase 0–4 已完成 —— 脚手架与 TS 7 工具链、多团队工作区、Tableau 嵌入与站点管理页、
-页面级权限、系统配置、AI 起点、部署样例。界面语言当前仅 **en-US**。
+页面级权限、系统配置、AI 起点、部署样例。界面语言 **默认 zh-CN**（另含 zh-TW / en-US，右上角可切换）。
 
 > [!WARNING]
 > **非官方项目**：与 Salesforce, Inc. 无隶属、授权或赞助关系；Tableau 与 Tableau Cloud 是 Salesforce, Inc. 的商标
@@ -105,7 +105,7 @@ pnpm dev            # → http://127.0.0.1:5174
 | 适合 | 不适合 |
 | --- | --- |
 | 想把 Tableau 视图嵌进**自己产品界面**的团队（而不是让用户都去登录 Tableau） | 想要一个开箱即用的**后端 + 数据库**：这是纯前端模板，数据在浏览器侧（store + localStorage） |
-| 需要一个带**权限模型**的管理后台骨架（多团队 / 岗位 / 页面级授权） | 需要现成的**中文界面**：i18n 框架已就绪，但当前只有 en-US 词典 |
+| 需要一个带**权限模型**的管理后台骨架（多团队 / 岗位 / 页面级 + 按钮级授权） | 需要**英文优先**的界面：底座默认中文，可在右上角切换为 English |
 | 用 AI 辅助开发做**企业应用交付**，要一份能直接改的起点 | 需要 Tableau 官方客户端的替代品：嵌入依赖 Connected App，能力边界由 Salesforce 决定 |
 | 想学一套**从零构建**的 React 19 + TS 7 + Tailwind v4 + TanStack 组合怎么接线 | 想要组件库 / UI 框架本身：这里是应用骨架，组件底层是 shadcn/ui(Radix) |
 
@@ -121,7 +121,10 @@ pnpm dev            # → http://127.0.0.1:5174
 | 个人资料（详情 + 改显示名称 / 登录名 / 口令） | `/profile` | **左下角用户菜单（唯一入口）** | 全体成员（v0.7.0 由 `/settings` 改名；v0.14.3 起四项资料合并为 Your details 单卡，口令只显示状态、永不回显） |
 | SMTP 邮件服务 | `/config/smtp` | 侧边栏 Config | 仅系统管理员（fail-closed） |
 | 登录页 | `/login` | 直达 / 配置页的「Open preview」 | **无需权限**（登录前页面，裸布局） |
-| 登录页配置 | `/config/login` | 侧边栏 Config | 仅系统管理员（fail-closed） |
+| 第三方登录配置 | `/config/third-party` | 侧边栏 Config（**排在 SMTP 之前**） | 仅系统管理员（fail-closed；GitHub / Google / 飞书 / 钉钉 / 企业微信 的公开参数 + 启用开关） |
+| 登录页配置（样式 + 宣传图） | `/config/login` | 侧边栏 Config | 仅系统管理员（fail-closed） |
+| 手机号登录 / 短信验证码 / 忘记密码 | `/phone-login`、`/sms-login`、`/forgot-password` | 登录页底部入口 | **无需权限**（登录前页面，裸布局；纯前端演示，真实校验在服务端） |
+| 错误页（401 / 500） | `/401`、`/500` | 直达 | **无需权限**（401 恰发生在无会话时；500 不保证 shell 可用） |
 | 组件总览 | `/components` | 侧边栏 Config | 全体成员（公共件清单 + 实时预览） |
 | 帮助 / 关于 | `/help` | **左下角用户菜单（Profile 下面）** | 全体成员（核心功能、开发者、版本号、第三方版权与商标） |
 
@@ -151,7 +154,7 @@ pnpm dev            # → http://127.0.0.1:5174
 ![权限页：角色 × 页面矩阵，含团队作用域与全局身份两种口径、以及每角色的默认值](docs/images/permissions.png)
 
 - **fail-closed**：目录里没登记的页面一律拦截，而不是放行。入口不在侧边栏的页面（如 Profile）同样登记在目录里。
-- 按钮级权限本版仅预留 `action.*` 命名空间，未实现。
+- **按钮级权限（v0.15.0 落地）**：`ACTION_CATALOG` 已登记两条示范（`action.users.create` 添加用户、`action.users.resetPassword` 重置密码），权限页会自动把它们嵌在所属页面行下面；动作与页面**分开求值**（`action.*` 独立命名空间，页面可见 ≠ 允许操作），按钮用 `useCan()` 守卫。
 - 详见 [docs/route-permissions.md](./docs/route-permissions.md)。
 
 > ⚠️ 前端权限只控制可见性与直达，**不是安全边界**；接入后端后必须由接口再校验一次。
@@ -170,8 +173,9 @@ pnpm dev            # → http://127.0.0.1:5174
 
 ### 登录页模板
 
-`/config/login` 选样式（`centered-card` / `split-hero` / `fullscreen-card`）、配宣传图，
-并管理 GitHub / Google 第三方入口的**公开参数**；`/login` 按配置渲染，可直达、可预览。
+配置拆成两页：`/config/login` 选样式（`centered-card` / `split-hero` / `fullscreen-card`）并配宣传图；
+`/config/third-party` 管第三方入口的**公开参数**（GitHub / Google / 飞书 / 钉钉 / 企业微信，五家配置项完全一致）。
+`/login` 按配置渲染，可直达、可预览；国内账号流另有 `/phone-login`、`/sms-login`、`/forgot-password` 三页（演示占位）。
 登录框是自研的「纸上语言」样式：mono 小字标签、下划线输入框、聚焦时生长的薄荷强调线、方角主按钮。
 
 ![登录页：被两根发丝夹住的第三方入口、下划线输入框与薄荷方角主按钮](docs/images/login.png)
@@ -200,6 +204,50 @@ DeepSeek / OpenAI / 多数网关都符合）即可换成真实模型。
 > ⚠️ **预检 ≠ 真实连通性**：浏览器开不了 SMTP 套接字，真实握手（EHLO → STARTTLS → AUTH）必须服务端执行
 > （`nodemailer` 的 `transporter.verify()`）。
 
+### 标准数据表（列表状态挂在 URL 上）
+
+列表页不再各写一套表格。`DataTable`（`@tanstack/react-table` **9.x**）统一了服务端分页 / 排序 / 列筛选 /
+列显隐 + 密度切换 / 行选择 + 批量操作条 / 加载骨架 / 三种空态；`useTableUrlState` 把分页、排序、筛选
+**全部写进 URL** —— 列表状态因此可分享、可刷新恢复、可用浏览器前进后退。
+
+```tsx
+const tableState = useTableUrlState({ filterKeys: ['q', 'status'] })
+<DataTable columns={columns} data={rows} pageCount={pageCount}
+  pagination={tableState.pagination} onPaginationChange={tableState.setPagination} … />
+```
+
+> v9 是破坏性重写（`useReactTable` → `useTable`、`get*RowModel` → `create*RowModel`、`table.getState()` 移除）。
+> 本仓库把特性组合收在 `components/data-table/features.ts` 的 `TABLE_FEATURES`，页面只写 `AppColumnDef<TData, TValue>`。
+
+### 全局命令面板
+
+`Ctrl/Cmd+K`（或顶栏「搜索」按钮）打开命令面板：条目来自 `ROUTE_CATALOG` + 当前用户可进入的团队，
+按权限过滤，选中即跳转。**路由目录仍是唯一数据源** —— 新页面登记一行，侧边栏、命令面板、权限页同时生效。
+AI 生成的项目页面一多，这是侧边栏之外的第二条导航通道。
+
+### 表单契约（zod schema 描述字段）
+
+表单校验不再是每页手写三元表达式：用 zod 写一份 schema，`useZodForm` 负责取值 / 校验 / 把 `ZodError`
+映射成 `FieldIssue`（复用 `FormField` 的外观与「碰过才报、点了保存才全报」的时机）。
+
+```ts
+const profileFormSchema = defineFormSchema({
+  name: z.string().trim().min(1, 'settingsForm.nameRequired'),
+  email: z.string().trim().min(1, 'settingsForm.emailRequired').email('settingsForm.emailInvalid'),
+})
+const form = useZodForm<'name' | 'email'>(profileFormSchema, values, { t })
+```
+
+设置页按其收成 **资料 / 外观 / 通知** 三块（外观只做主题 + 密度，通知只做开关）。
+
+### 国内账号流与错误页
+
+- **账号流**：登录页底部可进 `/phone-login`（手机号）→ `/sms-login`（6 位验证码）→ `/forgot-password`
+  （手机号 → 验证码 → 新密码）。三页都是**裸布局、登录前可用**，纯前端演示，真实校验与短信下发留给服务端。
+- **第三方**：GitHub / Google / 飞书 / 钉钉 / 企业微信五家，配置项完全一致；配置页在 `/config/third-party`。
+- **错误页**：`/401`（会话失效 → 回登录）、`/403`（角色无权，`RouteForbidden`）、`/404`、`/500`
+  （**复用**带 errorId 的错误页，运维只认一个错误号）；渲染异常另由路由/全局错误边界兜住。
+
 ### 前端通用件与组件总览
 
 新增页面 / 表单请直接用通用件，不要各自发明版面与接线（完整说明见 [docs/ui-conventions.md](./docs/ui-conventions.md)）：
@@ -213,6 +261,9 @@ DeepSeek / OpenAI / 多数网关都符合）即可换成真实模型。
 | `NoteCallout` | 说明 / 注意事项块（info / warning 两种语气） |
 | `DescriptionList` | 「标签 + 值」摘要 |
 | `ActionBar` / `ActionButtons` | 操作按钮（主操作恒在最右，窄屏堆叠） |
+| `DataTable` + `useTableUrlState` | 标准数据表：分页 / 排序 / 筛选 / 列显隐 / 行选择，状态挂 URL（**新列表页先看这里**） |
+| `form-schema.ts`（`useZodForm`） | 表单契约：zod schema → `FieldIssue`，复用 `FormField` 外观与报错时机 |
+| `CommandPalette` | `Ctrl/Cmd+K` 全局命令面板（读路由目录，页面无需各自实现） |
 
 `/components` 页把这 37 个公共件按 8 个分组列出，每条给出**真实 import 路径 + 一句话用途 + 实时预览**，
 清单的唯一来源是 `src/config/component-catalog.ts`（加一个公共件 = 加一行）。
@@ -248,7 +299,9 @@ CI 分两个 job：`ci` 跑路径守卫 / i18n / 路由目录 / 单测 / lint / 
 | 组件底层 | Radix UI | 最新 |
 | 路由 | TanStack Router（文件路由，路由级代码分割） | 1.x |
 | 数据请求 | TanStack Query | 5.x |
-| 国际化 | i18next + react-i18next | 26.x（当前仅 en-US，后期扩展） |
+| 数据表格 | TanStack Table | 9.x（特性组合 API：`useTable` + `TABLE_FEATURES`，不用 `/legacy` 兼容层） |
+| 表单校验 | zod | 4.x（schema 即契约，见 `src/components/form-schema.ts`） |
+| 国际化 | i18next + react-i18next | 26.x（zh-CN 默认 / zh-TW / en-US 三语） |
 | 状态 | zustand（本地持久化） | 5.x |
 | 包管理 | pnpm | 12.9.1（`package.json` 的 `packageManager` 锁定，CI 同版本） |
 | 运行时 | Node.js | 24（本地与 CI 一致，`package.json` 的 `engines.node` 锁 `>=24 <25`，`@types/node` 对齐 24 线） |
@@ -315,14 +368,14 @@ cp .env.example .env      # .env 已被 .gitignore 排除
 | `pnpm lint` | ESLint 检查 |
 | `pnpm typecheck` | 仅类型检查 |
 | `pnpm test` | 纯函数用例（vitest：权限语义 / 目录不变量 / SMTP 规则 / 环境变量口径，毫秒级、不需要浏览器） |
-| `pnpm check:i18n` | 校验语言词典 key 对齐（当前仅 en-US） |
+| `pnpm check:i18n` | 校验语言词典 key 对齐（zh-CN / zh-TW / en-US 三语） |
 | `pnpm check:i18n:keys` | 反向漏键检查：代码里在用的 key 是否都在词典里（`check:i18n` 只比对语言之间的一致性） |
 | `pnpm check:routes` | 路由文件 ↔ 权限目录一致性（路由守卫是 fail-open 的，漏登记 = 权限盲区；纯静态、已进 CI） |
 | `pnpm check:team-routes` | 团队 slug 路由校验（Chrome CDP，16 用例；需先 `pnpm build`） |
 | `pnpm check:permissions` | 页面权限校验（目录静态自检 + 用例；需先 `pnpm build`） |
 | `pnpm check:filters` | 列表筛选栏校验（i18n/选项来源静态自检 + 7 项页面用例，含宽窄屏几何断言；需先 `pnpm build`） |
 | `pnpm check:smtp` | SMTP 配置校验（规则断言 + 6 项页面用例；需先 `pnpm build`） |
-| `pnpm check:login` | 登录页校验（领域层规则断言 + 7 项页面用例：换样式 / provider 开关 / 校验拦截 / 恢复默认；需先 `pnpm build`） |
+| `pnpm check:login` | 登录页校验（领域层规则断言 + 8 项页面用例：换样式 / provider 开关 / 校验拦截 / 恢复默认 / 第三方配置独立页；需先 `pnpm build`） |
 | `pnpm check:versions` | 依赖版本巡检：对比 registry 的 latest，区分「`pnpm update` 即可」与「需改 package.json」；预发布版（`-dev.` / `-beta.` / `-rc.`）额外比对 `next` 通道；支持 `--md` / `--json` / `--strict` |
 | `pnpm check:shadcn-drift` | 组件漂移巡检：`src/components/ui/*` 逐个比对上游 registry，自动过滤本地约定（`cn` 导入路径、无 `"use client"`），只报实质差异（只读，约 2-3 分钟） |
 | `node scripts/capture-readme-shots.mjs` | 重新生成本文档的四张截图（需先 `pnpm build`；产物写入 `docs/images/`） |
@@ -346,10 +399,11 @@ cp .env.example .env      # .env 已被 .gitignore 排除
 
 ## 路线图
 
-- [x] Phase 0：脚手架 + TS 7 工具链验证 + i18n 框架（en-US）+ CI
+- [x] Phase 0：脚手架 + TS 7 工具链验证 + i18n 框架 + CI
 - [x] Phase 1：布局（侧边栏/头部）+ 工作区页面（Dashboard / Tableau 四页）+ 组织管理（用户 / 团队 / 权限）+ 个人资料 + Config（SMTP）+ 帮助页 + 前端通用件
 - [x] Phase 2：列表筛选栏公共件（`/users` 先行）+ 依赖与工具链对齐
 - [x] Phase 3：**通用起点**（站点绑定全部 env 化 / 部署样例 / 环境自检 / 英文 README）
+- [x] Phase 3.5：**底座公共件**（中文默认三语 / 标准数据表 / 命令面板 / 表单契约 / 国内账号流 / 401·500 错误页 + 按钮级权限）
 - [x] Phase 4：**AI 应用起点**（`src/lib/ai` 抽象 + 流式客户端 + 零配置演示 provider + `/ai` 页面 + 代理契约）
 - [ ] Phase 5（可选）：SQLite 后端（Drizzle）+ 双库（SQLite/Postgres）CI 矩阵；JWT 签发下沉到后端
 - [ ] 发布 v1：纯前端可运行模板 + 中英双语文档 + 演示站

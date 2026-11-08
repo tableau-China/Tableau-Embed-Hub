@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 import {
+  ACTION_CATALOG,
   DEFAULT_GRANTS,
   LOCKED_ROLES,
   REQUIRED_KEYS,
@@ -87,7 +88,14 @@ export const usePermissionStore = create<PermissionState>()(
             // 只授「对该角色适用」的行：团队岗位列不该拿到管理页权限（反之亦然），
             // 那类授权永不生效，落在矩阵里只会造成误读
             [role]: granted
-              ? ROUTE_CATALOG.filter((e) => applicableRoles(e).includes(role)).map((e) => e.key)
+              ? [
+                  ...ROUTE_CATALOG.filter((e) => applicableRoles(e).includes(role)).map((e) => e.key),
+                  // 动作行与页面行同时可见，全选也一并授上（作用域跟随 owner 页面）
+                  ...ACTION_CATALOG.filter((a) => {
+                    const owner = ROUTE_CATALOG.find((e) => e.key === a.owner)
+                    return owner !== undefined && applicableRoles(owner).includes(role)
+                  }).map((a) => a.key),
+                ]
               : [],
           }),
         }))

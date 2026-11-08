@@ -28,7 +28,16 @@
     "noDescription": "Team workspace",
     "login": "Login page",
     "tableauUsers": "Site users",
-    "tableauSchedules": "Scheduled tasks"
+    "tableauSchedules": "Scheduled tasks",
+    "thirdParty": "Third-party sign-in"
+  },
+  "command": {
+    "title": "Command palette",
+    "description": "Search pages or switch team…",
+    "placeholder": "Search pages, teams…",
+    "empty": "No matching results",
+    "trigger": "Search",
+    "switchTeam": "Switch team"
   },
   "header": {
     "theme": "Toggle theme",
@@ -59,17 +68,29 @@
   "dashboard": {
     "title": "Dashboard",
     "subtitle": "Overview of your workspace",
-    "totalUsers": "Total users",
-    "activeTasks": "Active tasks",
-    "revenue": "Revenue",
-    "uptime": "Uptime",
-    "recentActivity": "Recent activity",
-    "activity": {
-      "userCreated": "created a new user account",
-      "taskCompleted": "completed a task",
-      "settingsChanged": "changed workspace settings",
-      "login": "signed in from a new device"
-    }
+    "quickLinksTitle": "Quick links",
+    "quickLinksSubtitle": "Derived from the page catalog by your role — same source as the sidebar, so a link never lands on a forbidden page",
+    "quickLinksEmpty": "No team pages are available to your role yet",
+    "pendingTitle": "Needs attention",
+    "pendingSubtitle": "Real gaps that need an admin decision",
+    "pendingEmpty": "Nothing needs attention",
+    "pending": {
+      "frozenUsers": "Frozen accounts",
+      "frozenUsersHint": "Frozen accounts cannot sign in — unfreeze once confirmed",
+      "suspendedTeams": "Suspended teams",
+      "suspendedTeamsHint": "Members cannot enter; only System Admin can",
+      "emptyTeams": "Teams without members",
+      "emptyTeamsHint": "Nobody was added after creation, or everyone was removed"
+    },
+    "teamOverviewTitle": "Team overview",
+    "teamOverviewSubtitle": "Members and role distribution of the current team",
+    "membersLabel": "Members",
+    "myRoleLabel": "Your role in this team",
+    "manageTeams": "Manage teams",
+    "recentsTitle": "Recently viewed",
+    "recentsSubtitle": "Tableau views you opened recently",
+    "recentsEmpty": "No recently viewed views yet",
+    "viewAll": "View all"
   },
   "users": {
     "title": "Users",
@@ -618,7 +639,9 @@
     "resetMessage": "Every role goes back to the shipped defaults. Hand-made changes are discarded, including extra grants and broad grants such as page.flows.*. This cannot be undone.",
     "resetConfirm": "Reset everything",
     "resetDone": "Permissions reset to defaults",
-    "actionsReserved": "Button-level permissions are not enabled yet — the model already reserves the action namespace ({{registered}} registered)."
+    "actionsReserved": "Button-level permissions are not enabled yet — the model already reserves the action namespace ({{registered}} registered).",
+    "actionBadge": "Action",
+    "actionsLive": "{{registered}} button-level actions registered: actions are evaluated separately from pages (page visible ≠ allowed to act). A button only appears when its action is granted."
   },
   "notFound": {
     "title": "Page not found",
@@ -876,7 +899,15 @@
     "providerNotWired": "{{provider}} sign-in is a placeholder — connect an OAuth backend to enable it",
     "uiOnly": "UI template only: no authentication backend is wired up, so signing in does not do anything yet.",
     "continueAnyway": "Continue to the app without signing in",
-    "footerNote": "This session lives in the current browser tab. A server session still belongs in your auth backend — see docs/login-setup.md."
+    "footerNote": "This session lives in the current browser tab. A server session still belongs in your auth backend — see docs/login-setup.md.",
+    "orDomestic": "Or continue with a local account",
+    "phoneSignIn": "Sign in with phone",
+    "forgotPassword": "Forgot password?",
+    "provider": {
+      "feishu": "Feishu",
+      "dingtalk": "DingTalk",
+      "wecom": "WeCom"
+    }
   },
   "loginConfig": {
     "title": "Login page",
@@ -950,7 +981,10 @@
       "splitHeroHint": "Promotional image on the left two thirds, sign-in panel on the right third",
       "fullscreenCard": "Fullscreen background",
       "fullscreenCardHint": "Promotional image as a full-bleed background with a centered card"
-    }
+    },
+    "domesticTitle": "Local sign-in",
+    "domesticSubtitle": "Feishu / DingTalk / WeCom entries",
+    "domesticNote": "These providers are usually enterprise apps with a backend token exchange. This template only provides the entry buttons and a toggle — clicking shows a placeholder; redirect and authorization are left to your backend."
   },
   "listState": {
     "loading": "Loading…",
@@ -1109,11 +1143,137 @@
     "copied": "Copied",
     "copyFailed": "Copy failed",
     "errorId": "Error ID",
-    "errorIdPending": "Reporting…"
+    "errorIdPending": "Reporting…",
+    "unauthorizedTitle": "Session expired",
+    "unauthorizedDescription": "Your session has expired or you are not signed in. Sign in again to continue.",
+    "signInAgain": "Sign in again"
   },
   "toast": {
     "copy": "Copy message",
     "copied": "Copied",
     "copyFailed": "Copy failed"
+  },
+  "settingsForm": {
+    "tabProfile": "Profile",
+    "tabAppearance": "Appearance",
+    "tabNotifications": "Notifications",
+    "nameRequired": "Display name is required",
+    "emailRequired": "Email is required",
+    "emailInvalid": "Email format is invalid",
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "themeHint": "Choose the interface appearance. Applies immediately.",
+    "themeInvalid": "Invalid theme",
+    "density": "Density",
+    "densityComfortable": "Comfortable",
+    "densityComfortableHint": "Roomier spacing for everyday browsing",
+    "densityCompact": "Compact",
+    "densityCompactHint": "Tighter spacing to fit more on screen",
+    "densityHint": "Adjust how tight the interface spacing is",
+    "densityInvalid": "Invalid density",
+    "preview": "Preview",
+    "previewHint": "The spacing change you can see",
+    "previewSample": "Sample content: cards get tighter padding in compact mode.",
+    "notificationsTitle": "Notification preferences",
+    "notificationsHint": "Choose which notifications you want to receive",
+    "notiProductUpdates": "Product updates",
+    "notiProductUpdatesHint": "New features and release notes",
+    "notiSecurityAlerts": "Security alerts",
+    "notiSecurityAlertsHint": "Sign-in and account security notifications",
+    "notiWeeklyDigest": "Weekly digest",
+    "notiWeeklyDigestHint": "A weekly summary email",
+    "notiSaved": "Notification preferences saved"
+  },
+  "phoneLogin": {
+    "title": "Phone sign-in",
+    "subtitle": "Enter your phone number and we'll send a code",
+    "phone": "Phone number",
+    "areaCode": "Area code",
+    "phonePlaceholder": "Enter phone number",
+    "sendCode": "Send code",
+    "resendIn": "Resend in {{seconds}}s",
+    "continue": "Continue",
+    "codeSent": "Code sent (demo)",
+    "backToLogin": "Back to sign in",
+    "usePassword": "Use password instead",
+    "demoHint": "Demo only — no real SMS is sent; any 6 digits pass. Real verification happens on the server.",
+    "phoneRequired": "Phone number is required",
+    "phoneDigitsOnly": "Digits only",
+    "phoneInvalidCN": "Enter a valid 11-digit phone number",
+    "phoneInvalid": "Invalid phone number",
+    "areaCodeRequired": "Select an area code"
+  },
+  "sms": {
+    "title": "Enter verification code",
+    "subtitle": "Code sent to {{phone}}",
+    "subtitleNoPhone": "Enter the verification code",
+    "codeLabel": "6-digit code",
+    "codeInvalid": "Enter the 6-digit code",
+    "codeWrong": "Incorrect code",
+    "verify": "Verify",
+    "resend": "Resend",
+    "resendIn": "Resend in {{seconds}}s",
+    "resent": "Code resent (demo)",
+    "demoCodeHint": "Demo: any 6 digits work",
+    "serverNote": "Real code verification happens on the server.",
+    "usePassword": "Use password instead",
+    "backToPhone": "Change phone number",
+    "verified": "Verified",
+    "verifiedAs": "Verified, welcome {{name}}"
+  },
+  "forgotPassword": {
+    "title": "Reset password",
+    "subtitle": "Verify by phone, then set a new password",
+    "stepPhone": "Phone",
+    "stepCode": "Code",
+    "stepReset": "New password",
+    "phone": "Phone number",
+    "areaCode": "Area code",
+    "phonePlaceholder": "Enter phone number",
+    "sendCode": "Send code",
+    "codeLabel": "6-digit code",
+    "codeSent": "Code sent (demo)",
+    "codeWrong": "Incorrect code",
+    "next": "Next",
+    "changePhone": "Change phone number",
+    "resend": "Resend",
+    "resendIn": "Resend in {{seconds}}s",
+    "newPassword": "New password",
+    "newPasswordPlaceholder": "At least 8 characters",
+    "confirmPassword": "Confirm new password",
+    "confirmPasswordPlaceholder": "Re-enter new password",
+    "passwordTooShort": "Password must be at least 8 characters",
+    "passwordMismatch": "Passwords do not match",
+    "passwordInvalid": "Invalid password",
+    "submit": "Reset password",
+    "resetDone": "Password reset (demo)",
+    "note": "Front-end demo only — no password is actually changed; the backend handles it.",
+    "backToLogin": "Back to sign in"
+  },
+  "dataTable": {
+    "actions": "Actions",
+    "viewOptions": "View options",
+    "density": "Density",
+    "densityNormal": "Normal",
+    "densityCompact": "Compact",
+    "showHideColumns": "Show/hide columns",
+    "sortAsc": "Ascending",
+    "sortDesc": "Descending",
+    "noResults": "No data",
+    "pageOf": "Page {{page}} of {{total}}",
+    "rowsPerPage": "Rows per page",
+    "goToFirstPage": "Go to first page",
+    "goToPreviousPage": "Go to previous page",
+    "goToNextPage": "Go to next page",
+    "goToLastPage": "Go to last page",
+    "goToPage": "Go to page {{page}}",
+    "selectAll": "Select all on this page",
+    "selectRow": "Select this row",
+    "clearSelection": "Clear selection",
+    "selected": "selected",
+    "selectedCount": "{{num}} selected",
+    "bulkActionsLabel": "Bulk actions, {{num}} selected"
   }
 }

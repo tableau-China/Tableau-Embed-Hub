@@ -55,6 +55,7 @@ import {
   type OAuthProviderId,
 } from '@/lib/login'
 import { cn } from '@/lib/utils'
+import { formatDateTime } from '@/lib/i18n-format'
 import { useConfigStore } from '@/stores/config-store'
 
 /**
@@ -159,7 +160,7 @@ function TemplateWireframe({ id }: { id: LoginTemplateId }) {
 }
 
 export function LoginConfigPage() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const login = useConfigStore((s) => s.login)
   const loginUpdatedAt = useConfigStore((s) => s.loginUpdatedAt)
   const saveLogin = useConfigStore((s) => s.saveLogin)
@@ -172,6 +173,8 @@ export function LoginConfigPage() {
   const form = useFormTouch<LoginField>()
 
   const checks = useMemo(() => validateLoginConfig(draft), [draft])
+  // 本页只管「登录样式 + 宣传图」，预检只展示与本页相关的项（宣传图）；provider 的预检在 /config/third-party
+  const appearanceChecks = useMemo(() => checks.filter((c) => !c.id.includes('.')), [checks])
   const errors = loginErrors(checks)
   const status = loginStatus(draft)
   const issues = loginFieldIssues(checks)
@@ -184,12 +187,6 @@ export function LoginConfigPage() {
     return { level: check.level, message: t(check.messageKey, check.params) }
   }
 
-  const patchProvider = (id: OAuthProviderId, partial: Partial<OAuthProviderConfig>) => {
-    setDraft((d) => ({
-      ...d,
-      providers: { ...d.providers, [id]: { ...d.providers[id], ...partial } },
-    }))
-  }
 
   const handleSave = () => {
     form.submit()
@@ -341,7 +338,7 @@ export function LoginConfigPage() {
               {loginUpdatedAt !== null && (
                 <span>
                   {t('loginConfig.lastSaved', {
-                    time: new Date(loginUpdatedAt).toLocaleString(i18n.language),
+                    time: formatDateTime(loginUpdatedAt),
                   })}
                 </span>
               )}
@@ -369,11 +366,168 @@ export function LoginConfigPage() {
         </CardContent>
       </Card>
 
+      {/* ============================ 预检清单 ============================ */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Info className="size-4" />
+            {t('loginConfig.checkTitle')}
+          </CardTitle>
+          <CardDescription>{t('loginConfig.checkSubtitle')}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <ul className="flex flex-col gap-2" data-login-checks>
+            {appearanceChecks.map((check) => {
+              const { Icon, className } = LEVEL_STYLES[check.level]
+              return (
+                <li key={check.id} className="flex items-start gap-2 text-sm" data-login-check={check.id}>
+                  <Icon className={cn('mt-0.5 size-4 shrink-0', className)} />
+                  <span className="min-w-0 flex-1">
+                    <span className="text-muted-foreground mr-2 font-mono text-xs">
+                      {checkLabel(check, t)}
+                    </span>
+                    {t(check.messageKey, check.params)}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+
+          <NoteCallout title={t('loginConfig.pageNoteTitle')}>
+            <p className="text-muted-foreground max-w-prose">{t('loginConfig.pageNote')}</p>
+          </NoteCallout>
+        </CardContent>
+      </Card>
+
+      {/* ============================ 危险操作 ============================ */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-destructive text-base">{t('loginConfig.reset')}</CardTitle>
+          <CardDescription>{t('loginConfig.resetBody')}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="text-destructive hover:text-destructive w-fit"
+            data-login-action="reset"
+            onClick={() => setResetOpen(true)}
+          >
+            <RotateCcw className="size-4" />
+            {t('loginConfig.reset')}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('loginConfig.resetTitle')}</DialogTitle>
+            <DialogDescription>{t('loginConfig.resetBody')}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <ActionButtons
+              cancelLabel={t('common.cancel')}
+              onCancel={() => setResetOpen(false)}
+              confirmLabel={t('loginConfig.resetConfirm')}
+              onConfirm={handleReset}
+              confirmVariant="destructive"
+            />
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </PageContainer>
+  )
+}
+
+/**
+ * 第三方联合登录配置 `/config/third-party`（跨团队页面，无 slug；默认只有系统管理员可见）。
+ *
+ * 与 `/config/login` 共用同一份 `LoginConfig`（同一 store）—— 这里只负责「第三方 provider」
+ * 这一块（GitHub / Google / 飞书 / 钉钉 / 企业微信 的公开参数），登录样式与宣传图仍在
+ * `/config/login`。两页各自编辑自己的字段并保存，互不影响对方的字段。
+ */
+export function ThirdPartyConfigPage() {
+  const { t } = useTranslation()
+  const login = useConfigStore((s) => s.login)
+  const loginUpdatedAt = useConfigStore((s) => s.loginUpdatedAt)
+  const saveLogin = useConfigStore((s) => s.saveLogin)
+  const resetLogin = useConfigStore((s) => s.resetLogin)
+
+  const [draft, setDraft] = useState<LoginConfig>(() => normalizeLoginConfig(login))
+  const [resetOpen, setResetOpen] = useState(false)
+  const form = useFormTouch<LoginField>()
+
+  const checks = useMemo(() => validateLoginConfig(draft), [draft])
+  // 本页只管第三方 provider：预检只展示 provider 相关项（id 带点），宣传图项在 /config/login
+  const providerChecks = useMemo(() => checks.filter((c) => c.id.includes('.')), [checks])
+  const errors = loginErrors(checks)
+  const status = loginStatus(draft)
+  const issues = loginFieldIssues(checks)
+  const dirty = !sameLoginConfig(draft, login)
+
+  const issueFor = (field: LoginField): FieldIssue | null => {
+    if (!form.shows(field)) return null
+    const check = issues[field]
+    if (!check || check.level === 'pass') return null
+    return { level: check.level, message: t(check.messageKey, check.params) }
+  }
+
+  const patchProvider = (id: OAuthProviderId, partial: Partial<OAuthProviderConfig>) => {
+    setDraft((d) => ({
+      ...d,
+      providers: { ...d.providers, [id]: { ...d.providers[id], ...partial } },
+    }))
+  }
+
+  const handleSave = () => {
+    form.submit()
+    const normalized = normalizeLoginConfig(draft)
+    const freshChecks = validateLoginConfig(normalized)
+    const freshErrors = loginErrors(freshChecks)
+    if (freshErrors.length > 0) {
+      toast.error(t('loginConfig.saveBlocked', { count: freshErrors.length }))
+      return
+    }
+    saveLogin(normalized)
+    setDraft(normalized)
+    form.reset()
+    const freshWarnings = loginWarnings(freshChecks)
+    toast.success(
+      freshWarnings.length > 0
+        ? t('loginConfig.savedWithWarnings', { count: freshWarnings.length })
+        : t('loginConfig.saved'),
+    )
+  }
+
+  const handleDiscard = () => {
+    setDraft(normalizeLoginConfig(login))
+    form.reset()
+  }
+
+  const handleReset = () => {
+    resetLogin()
+    setDraft(normalizeLoginConfig())
+    form.reset()
+    setResetOpen(false)
+    toast.success(t('loginConfig.resetDone'))
+  }
+
+  return (
+    <PageContainer>
       {/* ============================ 第三方联合登录 ============================ */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('loginConfig.providersTitle')}</CardTitle>
-          <CardDescription>{t('loginConfig.providersSubtitle')}</CardDescription>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex flex-col gap-1">
+              <CardTitle>{t('loginConfig.providersTitle')}</CardTitle>
+              <CardDescription>{t('loginConfig.providersSubtitle')}</CardDescription>
+            </div>
+            <Badge variant={STATUS_VARIANTS[status]} data-login-status={status}>
+              {t(STATUS_LABEL_KEYS[status])}
+            </Badge>
+          </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <NoteCallout title={t('loginConfig.notWired')} />
@@ -474,10 +628,36 @@ export function LoginConfigPage() {
           <NoteCallout tone="warning" title={t('loginConfig.secretTitle')}>
             <p className="text-muted-foreground max-w-prose">{t('loginConfig.secretBody')}</p>
           </NoteCallout>
+
+          <Separator />
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              <span>{dirty ? t('loginConfig.unsaved') : t('loginConfig.noChanges')}</span>
+              {errors.length > 0 && (
+                <span className="text-destructive">
+                  {t('loginConfig.saveBlocked', { count: errors.length })}
+                </span>
+              )}
+              {loginUpdatedAt !== null && (
+                <span>
+                  {t('loginConfig.lastSaved', { time: formatDateTime(loginUpdatedAt) })}
+                </span>
+              )}
+            </span>
+            <ActionButtons
+              cancelLabel={t('common.discard')}
+              onCancel={handleDiscard}
+              cancelDisabled={!dirty}
+              confirmLabel={t('common.save')}
+              onConfirm={handleSave}
+              confirmDisabled={!dirty}
+            />
+          </div>
         </CardContent>
       </Card>
 
-      {/* ============================ 预检清单 ============================ */}
+      {/* ============================ 预检清单（第三方 provider） ============================ */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -488,7 +668,7 @@ export function LoginConfigPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <ul className="flex flex-col gap-2" data-login-checks>
-            {checks.map((check) => {
+            {providerChecks.map((check) => {
               const { Icon, className } = LEVEL_STYLES[check.level]
               return (
                 <li key={check.id} className="flex items-start gap-2 text-sm" data-login-check={check.id}>

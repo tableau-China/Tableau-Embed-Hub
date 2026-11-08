@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-import { seedDemoSession } from './lib/seed-session.mjs'
+import { resetStorage, seedDemoSession } from './lib/seed-session.mjs'
 
 import {
   DEFAULT_HERO_IMAGE_URL,
@@ -341,7 +341,7 @@ function expectEq(out, label, actual, expected) {
 
 const CASES = [
   {
-    name: '/config/login 可达：三个样式、两个 provider、预检清单齐备且无字段级报错',
+    name: '/config/login 可达：三个样式 + 宣传图，预检只含外观项、无字段级报错',
     path: '/config/login',
     custom: async (page) => {
       const out = []
@@ -352,6 +352,41 @@ const CASES = [
         await page.evaluate(`document.querySelectorAll('[data-login-template-option]').length`),
         LOGIN_TEMPLATES.length,
       )
+      // 外观页不应再出现 provider 开关（已拆到 /config/third-party）
+      expectEq(
+        out,
+        'provider 开关数（外观页应为 0）',
+        await page.evaluate(`document.querySelectorAll('[data-login-provider-enable]').length`),
+        0,
+      )
+      expectEq(
+        out,
+        '预检清单项数（仅外观）',
+        await page.evaluate(`document.querySelectorAll('${SEL.checks}').length`),
+        validateLoginConfig(DEFAULT_LOGIN_CONFIG).filter((c) => !c.id.includes('.')).length,
+      )
+      expectEq(
+        out,
+        '初始字段级 error 数',
+        await page.evaluate(`document.querySelectorAll('[data-field-level="error"]').length`),
+        0,
+      )
+      const text = await page.evaluate('document.body.innerText')
+      for (const needle of ['Promotional image', 'Configuration check']) {
+        if (!text.includes(needle)) out.push(`页面文本缺少「${needle}」`)
+      }
+      const preview = await page.evaluate(
+        `(() => { const a = document.querySelector('a[href="/login"]'); return a ? a.getAttribute('target') : null })()`,
+      )
+      expectEq(out, '预览入口 target', preview, '_blank')
+      return out
+    },
+  },
+  {
+    name: '/config/third-party 可达：五个 provider（含国内三家）+ 预检清单齐备',
+    path: '/config/third-party',
+    custom: async (page) => {
+      const out = []
       expectEq(
         out,
         'provider 开关数',
@@ -360,25 +395,14 @@ const CASES = [
       )
       expectEq(
         out,
-        '预检清单项数',
+        '预检清单项数（仅 provider）',
         await page.evaluate(`document.querySelectorAll('${SEL.checks}').length`),
-        validateLoginConfig(DEFAULT_LOGIN_CONFIG).length,
-      )
-      // 刚进页面不应满屏红字（错误只在碰过字段或点过保存后出现）
-      expectEq(
-        out,
-        '初始字段级 error 数',
-        await page.evaluate(`document.querySelectorAll('[data-field-level="error"]').length`),
-        0,
+        validateLoginConfig(DEFAULT_LOGIN_CONFIG).filter((c) => c.id.includes('.')).length,
       )
       const text = await page.evaluate('document.body.innerText')
-      for (const needle of ['GitHub', 'Google', 'Configuration check']) {
+      for (const needle of ['GitHub', 'Google', 'Feishu', 'DingTalk', 'WeCom']) {
         if (!text.includes(needle)) out.push(`页面文本缺少「${needle}」`)
       }
-      const preview = await page.evaluate(
-        `(() => { const a = document.querySelector('a[href="/login"]'); return a ? a.getAttribute('target') : null })()`,
-      )
-      expectEq(out, '预览入口 target', preview, '_blank')
       return out
     },
   },
@@ -453,12 +477,17 @@ const CASES = [
     },
   },
   {
-    name: '关掉 Google + 换成全屏样式 → /login 只剩 GitHub 入口，背景图用配置地址',
+    name: '关掉 Google + 换成全屏样式 → /login 不再显示 Google 入口，背景图用配置地址',
     path: '/login',
     before: async (page) => {
+      // 外观（样式 + 宣传图）在 /config/login
       await clickSelector(page, SEL.templateOption('fullscreen-card'))
-      await clickSelector(page, SEL.providerSwitch('google'))
       await setInput(page, SEL.heroInput, 'https://cdn.example.com/bg.png')
+      await clickButtonByText(page, 'Save changes')
+      await delay(300)
+      // 第三方开关在 /config/third-party
+      await navigate(page, '/config/third-party')
+      await clickSelector(page, SEL.providerSwitch('google'))
       await clickButtonByText(page, 'Save changes')
       await delay(300)
     },
@@ -496,6 +525,8 @@ const CASES = [
     // 草稿被打回「已保存」值，于是保存按钮变灰、用例看到的是另一回事）
     name: '授权端点清空 → 字段级 error + 点保存被拦且不写盘',
     before: async (page) => {
+      // 授权端点输入框在 /config/third-party
+      await navigate(page, '/config/third-party')
       await setInput(page, '#login-github-authorize-url', '')
     },
     custom: async (page) => {
@@ -544,9 +575,14 @@ const CASES = [
   {
     name: '恢复默认需二次确认；确认后回到出厂状态（样式 / 宣传图 / provider 开关）',
     before: async (page) => {
+      // 外观（样式 + 宣传图）在 /config/login
       await clickSelector(page, SEL.templateOption('split-hero'))
-      await clickSelector(page, SEL.providerSwitch('google'))
       await setInput(page, SEL.heroInput, 'https://cdn.example.com/hero.png')
+      await clickButtonByText(page, 'Save changes')
+      await delay(250)
+      // 第三方开关在 /config/third-party；同时在该页触发「恢复默认」
+      await navigate(page, '/config/third-party')
+      await clickSelector(page, SEL.providerSwitch('google'))
       await clickButtonByText(page, 'Save changes')
       await delay(250)
       await clickSelector(page, SEL.reset)
@@ -565,14 +601,17 @@ const CASES = [
       if (confirmed !== 'ok') out.push(`确认框里未找到确认按钮：${confirmed}`)
       await delay(400)
 
+      // 恢复默认是全局的（同一份 LoginConfig）：先在第三方页验证 provider 开关复位
       expectEq(out, '恢复默认后状态', await page.evaluate(`document.querySelector('${SEL.status}')?.getAttribute('data-login-status')`), 'pristine')
-      expectEq(out, '恢复默认后宣传图地址', await inputValue(page, SEL.heroInput), '')
       expectEq(
         out,
         '恢复默认后 Google 开关',
         await page.evaluate(`document.querySelector('${SEL.providerSwitch('google')}')?.getAttribute('data-state')`),
         'checked',
       )
+      // 再切到外观页验证样式 / 宣传图也复位
+      await navigate(page, '/config/login')
+      expectEq(out, '恢复默认后宣传图地址', await inputValue(page, SEL.heroInput), '')
       expectEq(
         out,
         '恢复默认后默认样式选中',
@@ -592,7 +631,7 @@ async function runCase(cdp, c) {
   const caseFailures = []
   // 每个用例从干净状态开始：清空持久化后重新加载配置页
   await navigate(cdp, '/config/login')
-  await cdp.evaluate(`localStorage.clear()`)
+  await resetStorage(cdp)
   await navigate(cdp, '/config/login')
   try {
     if (c.before) await c.before(cdp)

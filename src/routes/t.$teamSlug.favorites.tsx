@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Star } from 'lucide-react'
 
 import { Card, CardContent } from '@/components/ui/card'
+import { formatDate as formatI18nDate } from '@/lib/i18n-format'
 import { ThumbnailCard } from '@/components/thumbnail-card'
 import { favoritesExternalStore, removeFavorite } from '@/features/tableau/lib/view-store'
 import { resolvedViewPreviewQueryOptions } from '@/features/tableau/lib/tableau-api'
@@ -14,8 +15,7 @@ export const Route = createFileRoute('/t/$teamSlug/favorites')({
 })
 
 function formatDate(iso: string): string {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString()
+  return formatI18nDate(iso)
 }
 
 function FavoritesPage() {
@@ -36,7 +36,7 @@ function FavoritesPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(200px,1fr))]">
           {favorites.map((f) => (
             <ThumbnailCard
               key={`${f.workbook}/${f.view}`}
@@ -51,6 +51,7 @@ function FavoritesPage() {
               }}
               thumbnailQuery={resolvedViewPreviewQueryOptions(f.workbook, f.view)}
               updatedAt={f.accessedAt}
+              dateTitle={t('thumbnailCard.addedAt')}
               showFavorite
               isFavorited
               onToggleFavorite={() => removeFavorite(f.workbook, f.view)}

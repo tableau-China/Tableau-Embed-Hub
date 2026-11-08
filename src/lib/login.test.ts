@@ -15,6 +15,7 @@ import {
   loginWarnings,
   normalizeLoginConfig,
   resolveHeroImageUrl,
+  sameLoginConfig,
   validateLoginConfig,
   type LoginConfig,
 } from './login'
@@ -46,10 +47,15 @@ describe('目录不变量', () => {
     expect(ids).toContain(DEFAULT_LOGIN_TEMPLATE)
   })
 
-  it('provider id 唯一，且 GitHub / Google 都在目录里', () => {
+  it('provider id 唯一；GitHub / Google / 国内三家都在目录里，且配置项一致', () => {
     const ids = OAUTH_PROVIDERS.map((p) => p.id)
     expect(new Set(ids).size).toBe(ids.length)
-    expect(ids).toEqual(['github', 'google'])
+    expect(ids).toEqual(['github', 'google', 'feishu', 'dingtalk', 'wecom'])
+    // 国内三家与国际两家共享同一套配置形状：每个 provider 都有 authorizeUrl + scopes
+    for (const p of OAUTH_PROVIDERS) {
+      expect(p.authorizeUrl.startsWith('https://'), p.authorizeUrl).toBe(true)
+      expect(p.scopes.trim() !== '', p.id).toBe(true)
+    }
   })
 
   it('目录里的文案 key 都存在于词典', () => {
@@ -80,7 +86,7 @@ describe('normalizeLoginConfig（脏数据收敛）', () => {
     const config = normalizeLoginConfig({
       providers: { wechat: { enabled: true }, github: { clientId: 'abc' } },
     })
-    expect(Object.keys(config.providers).sort()).toEqual(['github', 'google'])
+    expect(Object.keys(config.providers).sort()).toEqual(['dingtalk', 'feishu', 'github', 'google', 'wecom'])
     expect(config.providers.github.clientId).toBe('abc')
     // 只覆盖 clientId，其余字段应保持出厂值
     expect(config.providers.github.authorizeUrl).toBe(DEFAULT_LOGIN_CONFIG.providers.github.authorizeUrl)
@@ -98,6 +104,24 @@ describe('normalizeLoginConfig（脏数据收敛）', () => {
     expect(config.providers.github.scopes).toBe(DEFAULT_LOGIN_CONFIG.providers.github.scopes)
   })
 
+  it('国内三家与 GitHub/Google 同属 providers：缺省启用、脏值退回、未知键丢弃', () => {
+    const cfg = normalizeLoginConfig()
+    for (const id of ['github', 'google', 'feishu', 'dingtalk', 'wecom'] as const) {
+      expect(cfg.providers[id].enabled).toBe(true)
+      expect(typeof cfg.providers[id].clientId).toBe('string')
+    }
+    const cleaned = normalizeLoginConfig({
+      providers: { feishu: { enabled: false, clientId: 42 }, dingtalk: { enabled: 'no' }, wechat: { enabled: true } },
+    })
+    expect(Object.keys(cleaned.providers).sort()).toEqual(['dingtalk', 'feishu', 'github', 'google', 'wecom'])
+    expect(cleaned.providers.feishu.enabled).toBe(false)
+    expect(cleaned.providers.feishu.clientId).toBe('')
+    expect(cleaned.providers.dingtalk.enabled).toBe(true)
+    // 关掉一个入口后不再是出厂配置
+    const off = { ...DEFAULT_LOGIN_CONFIG, providers: { ...DEFAULT_LOGIN_CONFIG.providers, feishu: { ...DEFAULT_LOGIN_CONFIG.providers.feishu, enabled: false } } }
+    expect(sameLoginConfig(off, DEFAULT_LOGIN_CONFIG)).toBe(false)
+  })
+
   it('字符串字段一律 trim（避免复制粘贴带进来的空格）', () => {
     const config = normalizeLoginConfig({ heroImageUrl: '  https://cdn.example.com/a.png  ' })
     expect(config.heroImageUrl).toBe('https://cdn.example.com/a.png')
@@ -111,10 +135,16 @@ describe('validateLoginConfig（预检规则）', () => {
     const warnings = loginWarnings(checks)
     // 出厂状态：Client ID 与回调地址都还空着（两者都只是 warning，不拦保存）
     expect(warnings.map((c) => c.id).sort()).toEqual([
+      'dingtalk.clientId',
+      'dingtalk.redirectUri',
+      'feishu.clientId',
+      'feishu.redirectUri',
       'github.clientId',
       'github.redirectUri',
       'google.clientId',
       'google.redirectUri',
+      'wecom.clientId',
+      'wecom.redirectUri',
     ])
   })
 

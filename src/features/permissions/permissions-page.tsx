@@ -165,14 +165,18 @@ export function PermissionsPage() {
                         </span>
                       </TableCell>
                     </TableRow>,
-                    ...groupRows.map((entry) => (
+                    ...groupRows.flatMap((entry) => [
                       <PermissionRow
                         key={entry.key}
                         entry={entry}
                         ungranted={!isAdminOnly(entry) && isUngranted(grants, entry.key)}
                         adminOnly={isAdminOnly(entry)}
-                      />
-                    )),
+                      />,
+                      // 动作（按钮级）行紧跟在所属页面行下面：页面可见 ≠ 允许操作
+                      ...ACTION_CATALOG.filter((a) => a.owner === entry.key).map((a) => (
+                        <ActionRow key={a.key} action={a} />
+                      )),
+                    ]),
                   ]
                 })}
                 {rows.length === 0 && (
@@ -281,7 +285,7 @@ function PageFooter() {
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed px-3 py-2">
         <p className="text-muted-foreground text-xs">
-          {t('permissions.actionsReserved', { registered: ACTION_CATALOG.length })}
+          {t('permissions.actionsLive', { registered: ACTION_CATALOG.length })}
         </p>
         <Button
           variant="ghost"
@@ -450,13 +454,54 @@ function PermissionRow({
       {ROLE_KEYS.map((role) => (
         <TableCell key={role} className="align-top">
           {applicableRoles(entry).includes(role) || LOCKED_ROLES.includes(role) ? (
-            <PermissionCell role={role} entry={entry} />
+            <PermissionCell role={role} target={entry} />
           ) : (
             // 作用域不匹配的单元格（团队岗位列 × 管理页 / member 列 × 团队页）显示为「不适用」：
             // 勾了也不生效（求值场景不同），显示为可勾选只会误导。
             <span
               className="text-muted-foreground/40 pl-1"
               data-perm-na={`${role}:${entry.key}`}
+              title={t('permissions.notApplicable')}
+            >
+              —
+            </span>
+          )}
+        </TableCell>
+      ))}
+    </TableRow>
+  )
+}
+
+/**
+ * 动作（按钮级）权限行：嵌在所属页面行下面，缩进 + 「按钮」徽章与非页面行区分开。
+ *
+ * 作用域跟随 owner 页面：团队页的动作按团队岗位求值，管理页的动作按全局身份求值
+ * （见 lib/permissions.ts 的 permissionScope）。
+ */
+function ActionRow({ action }: { action: (typeof ACTION_CATALOG)[number] }) {
+  const { t } = useTranslation()
+  const owner = ROUTE_CATALOG.find((e) => e.key === action.owner)
+  const roles = owner ? applicableRoles(owner) : []
+
+  return (
+    <TableRow className="hover:bg-transparent">
+      <TableCell className="py-2 pl-12">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline" className="text-[10px] font-normal">
+            {t('permissions.actionBadge')}
+          </Badge>
+          <span className="text-sm">{t(action.labelKey)}</span>
+        </div>
+        <div className="text-muted-foreground font-mono text-[11px]">{action.key}</div>
+      </TableCell>
+      {ROLE_KEYS.map((role) => (
+        <TableCell key={role} className="py-2 align-middle">
+          {roles.includes(role) || LOCKED_ROLES.includes(role) ? (
+            <PermissionCell role={role} target={{ key: action.key }} />
+          ) : (
+            <span
+              className="text-muted-foreground/40 pl-1"
+              data-perm-na={`${role}:${action.key}`}
               title={t('permissions.notApplicable')}
             >
               —
@@ -479,17 +524,24 @@ function PermissionRow({
  * `data-perm-role` / `data-perm-key`：供 scripts/check-permissions.mjs 精确定位单元格
  * （表格里同名的文本标签很多，按文本选择不可靠）。
  */
-function PermissionCell({ role, entry }: { role: RoleKey; entry: RouteEntry }) {
+/** 单元格只需要「权限键 + 是否底座不可取消」，路由行与动作行共用 */
+interface PermissionTarget {
+  key: string
+  /** 底座页面（不可取消）；动作行恒为 false */
+  required?: boolean
+}
+
+function PermissionCell({ role, target }: { role: RoleKey; target: PermissionTarget }) {
   const { t } = useTranslation()
   const grants = usePermissionGrants()[role] ?? []
   const toggleGrant = usePermissionStore((s) => s.toggleGrant)
 
-  const effective = hasPermission(grants, entry.key)
-  const wildcard = matchingWildcard(grants, entry.key)
+  const effective = hasPermission(grants, target.key)
+  const wildcard = matchingWildcard(grants, target.key)
   const locked = LOCKED_ROLES.includes(role)
   const hint = locked
     ? t('permissions.lockedRole')
-    : entry.required
+    : target.required
       ? t('permissions.required')
       : wildcard
         ? t('permissions.inherited', { pattern: wildcard })
@@ -499,10 +551,10 @@ function PermissionCell({ role, entry }: { role: RoleKey; entry: RouteEntry }) {
     <span className="inline-flex items-center gap-1.5" title={hint}>
       <Checkbox
         checked={effective}
-        disabled={locked || entry.required === true}
+        disabled={locked || target.required === true}
         data-perm-role={role}
-        data-perm-key={entry.key}
-        onCheckedChange={() => toggleGrant(role, entry.key)}
+        data-perm-key={target.key}
+        onCheckedChange={() => toggleGrant(role, target.key)}
       />
       {wildcard && <span className="size-1.5 rounded-full bg-amber-500" title={hint} />}
     </span>
@@ -510,7 +562,7 @@ function PermissionCell({ role, entry }: { role: RoleKey; entry: RouteEntry }) {
 }
 
 /**
- * 动作（按钮级）权限的预留说明见 PageFooter（`permissions.actionsReserved`）：
- * 本次只落地路由层权限，模型与渲染已就绪 —— ACTION_CATALOG 一有登记，
- * 权限页就会在该页面行下面嵌出动作行（命名空间见 config/permissions.ts）。
+ * 动作（按钮级）权限的说明见 PageFooter（`permissions.actionsLive`）：
+ * ACTION_CATALOG 登记的每条动作都会嵌在所属页面行下面（见 ActionRow），
+ * 与页面权限各自独立求值 —— 页面可见 ≠ 允许操作（命名空间见 config/permissions.ts）。
  */

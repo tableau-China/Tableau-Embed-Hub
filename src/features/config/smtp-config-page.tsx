@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatDateTime } from '@/lib/i18n-format'
 import { toast } from '@/components/ui/sonner'
 import {
   AlertCircle,
@@ -130,7 +131,7 @@ const LEVEL_STYLES = {
 } as const
 
 export function SmtpConfigPage() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const smtp = useConfigStore((s) => s.smtp)
   const smtpUpdatedAt = useConfigStore((s) => s.smtpUpdatedAt)
   const storedPassword = useConfigStore((s) => s.smtpPassword)
@@ -480,7 +481,7 @@ export function SmtpConfigPage() {
               {smtpUpdatedAt !== null && (
                 <span>
                   {t('smtp.lastSaved', {
-                    time: new Date(smtpUpdatedAt).toLocaleString(i18n.language),
+                    time: formatDateTime(smtpUpdatedAt),
                   })}
                 </span>
               )}

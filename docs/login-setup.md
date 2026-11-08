@@ -1,7 +1,9 @@
 # 登录页与联合登录（Login）
 
-> v0.12.0 起。相关文件：`src/lib/login.ts`（领域层）、`src/features/login/`（页面与模板）、
-> `src/features/config/login-config-page.tsx`（配置页）、`src/routes/login.tsx`、`scripts/check-login.mjs`。
+> v0.12.0 起；**v0.15.0 起第三方配置拆为独立页**。相关文件：`src/lib/login.ts`（领域层）、
+> `src/features/login/`（页面与模板）、`src/features/config/login-config-page.tsx`（两个配置页组件）、
+> `src/routes/{login,config.login,config.third-party}.tsx`、`src/features/auth-phone/`（国内账号流）、
+> `scripts/check-login.mjs`。
 
 ## 1. 这一版做了什么、没做什么
 
@@ -9,10 +11,11 @@
 | --- | --- |
 | 三种登录样式 | `centered-card`（默认）/ `split-hero` / `fullscreen-card`，在 `/config/login` 切换，配置本地持久化 |
 | 模板登录 | 用户名对上目录里的账号，口令是共用的演示值 `password`（`src/lib/auth.ts`）。成功后写入本标签页会话，未登录访问会回到 `/login`。退出在左下角用户菜单 |
-| 第三方联合登录入口 | 按配置的启用状态渲染 GitHub / Google 按钮（品牌标识为内联 SVG） |
+| 第三方联合登录入口 | 按配置的启用状态渲染 **GitHub / Google / 飞书 / 钉钉 / 企业微信**（五家配置项完全一致；品牌标识为内联 SVG） |
 | 宣传图 | 内置 `public/login-hero.svg`（离线可用），可在配置页填 URL 覆盖；远程图加载失败**自动退回内置图** |
-| 配置页 | `/config/login`（权限键 `page.config.login`，fail-closed：默认只有系统管理员可见） |
-| 校验 | 领域层规则断言 + 7 项真实浏览器用例（`pnpm check:login`） |
+| 配置页 | `/config/login`（样式 + 宣传图，权限键 `page.config.login`）与 `/config/third-party`（第三方 provider，权限键 `page.config.thirdParty`）；两者均 fail-closed，默认只有系统管理员可见 |
+| 国内账号流 | `/phone-login`、`/sms-login`、`/forgot-password` 三页（纯前端演示：不发真实短信、校验固定演示码，真实验证留给服务端） |
+| 校验 | 领域层规则断言 + **8** 项真实浏览器用例（`pnpm check:login`） |
 
 | 没做（有意为之） | 原因 |
 | --- | --- |
@@ -25,8 +28,9 @@
 
 ```bash
 pnpm dev            # 登录页 http://127.0.0.1:5174/login
-                    # 配置页 http://127.0.0.1:5174/config/login（默认只有系统管理员可见）
-pnpm build && pnpm check:login   # 领域层断言 + 7 项页面用例（需本机 Chrome）
+                    # 样式配置 http://127.0.0.1:5174/config/login
+                    # 第三方配置 http://127.0.0.1:5174/config/third-party（两者默认只有系统管理员可见）
+pnpm build && pnpm check:login   # 领域层断言 + 8 项页面用例（需本机 Chrome）
 ```
 
 ## 3. 三种登录样式

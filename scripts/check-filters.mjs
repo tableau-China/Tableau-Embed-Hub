@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-import { seedDemoSession } from './lib/seed-session.mjs'
+import { resetStorage, seedDemoSession } from './lib/seed-session.mjs'
 
 import './lib/alias-loader.mjs'
 
@@ -646,7 +646,7 @@ async function runCase(cdp, c) {
   const caseFailures = []
   // 每个用例都从「种子数据 + 系统管理员身份」开始：清空持久化后重新加载
   await navigate(cdp, '/users')
-  await cdp.evaluate(`localStorage.clear()`)
+  await resetStorage(cdp)
   await navigate(cdp, '/users')
   try {
     if (c.before) await c.before(cdp)

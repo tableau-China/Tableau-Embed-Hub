@@ -1,3 +1,4 @@
+import { DashboardRecentsCard } from './tableau/dashboard-recents-card'
 import { TableauEnvCard } from './tableau/env-card'
 import { TABLEAU_NAV_ICONS } from './tableau/nav-icons'
 
@@ -14,3 +15,11 @@ export const FEATURE_NAV_ICONS = {
 export function FeatureExtras() {
   return <TableauEnvCard />
 }
+
+/**
+ * 工作台的可选功能区块（首页在「团队概览」之后渲染它们）。
+ *
+ * 与 `FeatureExtras`（帮助页）同一套思路：**壳的首页不认识任何可选功能**。
+ * 去掉 Tableau 时把本数组改成 `[]`，首页版式保持不变。
+ */
+export const FEATURE_DASHBOARD_SECTIONS = [DashboardRecentsCard]

@@ -65,12 +65,17 @@ export function loginTemplateMeta(id: LoginTemplateId): LoginTemplateMeta {
 
 /* ============================== 第三方联合登录（provider 目录） ============================== */
 
-export type OAuthProviderId = 'github' | 'google'
+export type OAuthProviderId = 'github' | 'google' | 'feishu' | 'dingtalk' | 'wecom'
 
 export interface OAuthProviderMeta {
   id: OAuthProviderId
-  /** provider 品牌名（品牌名不翻译） */
+  /** provider 品牌名（品牌名不翻译；配置页标题用） */
   name: string
+  /**
+   * 本地化展示名 i18n key（登录页按钮文案）。国际 provider 直接用品牌名，可省略；
+   * 国内 provider 提供「飞书 / 钉钉 / 企业微信」的本地化名。
+   */
+  nameKey?: string
   /**
    * 官方授权端点（公开信息，可被配置覆盖 —— 自建 GitHub Enterprise / 私有部署需要改域名）。
    * ⚠️ 当前模板**不实现跳转**：这个值只是先按公开参数存下来，供后端/后续版本使用。
@@ -78,6 +83,12 @@ export interface OAuthProviderMeta {
   authorizeUrl: string
   /** 官方文档建议的默认 scope（空格分隔；最小可用集，不申请用不到的权限） */
   scopes: string
+  /**
+   * 分组：`domestic` = 国内登录（飞书 / 钉钉 / 企业微信），登录页放在「或使用国内账号」那一行，
+   * 其余（缺省）为国际 provider。**配置项完全一致**（Client ID / 授权端点 / 回调 / scope 都有），
+   * 只是登录页上的摆放位置不同 —— 两者共用同一套 providers 配置与预检。
+   */
+  kind?: 'domestic'
 }
 
 /** provider 目录：**新增第三方登录 = 在这里加一行**（页面与配置页都从目录派生） */
@@ -94,7 +105,36 @@ export const OAUTH_PROVIDERS: readonly OAuthProviderMeta[] = [
     authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
     scopes: 'openid email profile',
   },
+  {
+    id: 'feishu',
+    name: 'Feishu',
+    nameKey: 'login.provider.feishu',
+    authorizeUrl: 'https://open.feishu.cn/open-apis/authen/v1/authorize',
+    scopes: 'contact:user.base:readonly',
+    kind: 'domestic',
+  },
+  {
+    id: 'dingtalk',
+    name: 'DingTalk',
+    nameKey: 'login.provider.dingtalk',
+    authorizeUrl: 'https://login.dingtalk.com/oauth2/auth',
+    scopes: 'openid',
+    kind: 'domestic',
+  },
+  {
+    id: 'wecom',
+    name: 'WeCom',
+    nameKey: 'login.provider.wecom',
+    authorizeUrl: 'https://open.weixin.qq.com/connect/oauth2/authorize',
+    scopes: 'snsapi_base',
+    kind: 'domestic',
+  },
 ]
+
+/** 国际 provider（登录页主入口行） */
+export const INTERNATIONAL_PROVIDERS = OAUTH_PROVIDERS.filter((p) => p.kind !== 'domestic')
+/** 国内 provider（登录页「或使用国内账号」行） */
+export const DOMESTIC_PROVIDERS = OAUTH_PROVIDERS.filter((p) => p.kind === 'domestic')
 
 /** provider 配置：**只有公开参数**（无 secret，见文件头） */
 export interface OAuthProviderConfig {
@@ -120,7 +160,7 @@ export interface LoginConfig {
   template: LoginTemplateId
   /** 宣传图 URL：空 = 用内置默认图；支持 https 外链或站内绝对路径 */
   heroImageUrl: string
-  /** 每个 provider 的公开参数（目录里没登记的 key 在 normalize 时丢弃） */
+  /** 每个 provider 的公开参数（目录里没登记的 key 在 normalize 时丢弃）。含国内三家。 */
   providers: Record<OAuthProviderId, OAuthProviderConfig>
 }
 
@@ -150,6 +190,7 @@ function providerRecord(build: (meta: OAuthProviderMeta) => OAuthProviderConfig)
  *
  * 两个 provider **默认启用**（登录页开箱就能看到第三方入口，符合「模板」的演示目的），
  * 但 Client ID 为空 —— 于是预检给出 warning（不是 error），保存不会被拦。
+ * 国内三家同样默认启用，但只带一个开关。
  */
 export const DEFAULT_LOGIN_CONFIG: LoginConfig = {
   template: DEFAULT_LOGIN_TEMPLATE,
@@ -245,7 +286,7 @@ export function resolveHeroImageUrl(config: LoginConfig): string {
 export function sameLoginConfig(a: LoginConfig, b: LoginConfig): boolean {
   if (a.template !== b.template) return false
   if (a.heroImageUrl !== b.heroImageUrl) return false
-  return OAUTH_PROVIDERS.every(({ id }) => {
+  const sameProviders = OAUTH_PROVIDERS.every(({ id }) => {
     const x = a.providers[id]
     const y = b.providers[id]
     return (
@@ -256,6 +297,7 @@ export function sameLoginConfig(a: LoginConfig, b: LoginConfig): boolean {
       x.scopes === y.scopes
     )
   })
+  return sameProviders
 }
 
 /** 是否仍是出厂配置（配置页据此显示「使用默认」而不是「已保存」） */

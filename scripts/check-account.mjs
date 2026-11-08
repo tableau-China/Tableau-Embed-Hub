@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-import { seedDemoSession } from './lib/seed-session.mjs'
+import { resetStorage, seedDemoSession } from './lib/seed-session.mjs'
 
 const PORT = 4326
 const DEBUG_PORT = 9339
@@ -614,7 +614,7 @@ async function runCase(cdp, c) {
   // 回到种子状态：清空持久化（含上一个用例改过的登录名）。
   // 第一次导航不校验路径 —— 种子态可能被 localStorage 重定向过，路径断言交给下面那次。
   await navigate(cdp, '/t/acme_hq')
-  await cdp.evaluate(`localStorage.clear()`)
+  await resetStorage(cdp)
   await navigate(cdp, '/t/acme_hq', '/t/acme_hq')
 
   try {

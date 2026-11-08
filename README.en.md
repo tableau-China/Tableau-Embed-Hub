@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml/badge.svg)](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-0.14.8-informational.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.15.0-informational.svg)](./CHANGELOG.md)
 [![React 19](https://img.shields.io/badge/React-19-087ea4.svg)](https://react.dev)
 [![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178c6.svg)](https://www.typescriptlang.org)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8.svg)](https://tailwindcss.com)
@@ -41,7 +41,7 @@ This mirrors how enterprise delivery usually works.
 
 #### Permission model: role × route matrix, fail-closed by default
 
-Permissions are a **role × route check matrix**, edited on `/permissions`. Adding a page is one line
+Permissions are a **role × page (plus button-level action) check matrix**, edited on `/permissions`; actions live under their own `action.*` namespace, so page visibility never implies permission to act. Adding a page is one line
 in the route catalog — the sidebar, route guard and permissions page all read the same catalog.
 **Fail-closed by default**: unlisted pages are blocked, so there are no permission blind spots.
 
@@ -58,11 +58,11 @@ cached in TanStack Query to avoid repeated requests.
 
 ### What it looks like
 
-![The multi-team workspace: General / AI / Settings / Config navigation on the left, the current team's dashboard and recent activity on the right](docs/images/dashboard.png)
+![The multi-team workspace: General / AI / Settings / Config navigation on the left, the current team's quick links, pending items and team overview on the right](docs/images/dashboard.png)
 
 **Status**: Phases 0–4 are done — scaffolding and the TS 7 toolchain, multi-team workspace, Tableau
 embedding plus site-management pages, page-level permissions, system configuration, the AI starting
-point and a deploy sample. The UI is **en-US only** for now.
+point and a deploy sample. The UI **defaults to Simplified Chinese** (zh-CN), with zh-TW and en-US switchable from the header.
 
 > [!WARNING]
 > **Not an official project.** Not affiliated with, endorsed by, or sponsored by Salesforce, Inc.
@@ -121,7 +121,7 @@ pnpm dev            # → http://127.0.0.1:5174
 | A good fit | Not a good fit |
 | --- | --- |
 | Teams that want Tableau views inside **their own product UI** (rather than every user logging into Tableau) | People wanting a ready-made **backend + database**: this is a front-end template, data lives in the browser (store + localStorage) |
-| Teams needing an admin-console skeleton with a **real permission model** (multi-team / roles / page-level grants) | Anyone needing a **Chinese UI today**: the i18n framework is in place but only the en-US dictionary ships |
+| Teams needing an admin-console skeleton with a **real permission model** (multi-team / roles / page-level + button-level grants) | Teams that need an **English-first UI**: the base ships Chinese by default, switchable to English in the header |
 | AI-assisted development for **enterprise delivery**, where a forkable starting point beats a blank page | Anyone wanting a Tableau desktop/client replacement: embedding depends on Connected App, and the boundaries are set by Salesforce |
 | Learning how a from-scratch React 19 + TS 7 + Tailwind v4 + TanStack app is wired together | Anyone wanting a component library or design system: the primitives are shadcn/ui (Radix) |
 
@@ -137,7 +137,10 @@ pnpm dev            # → http://127.0.0.1:5174
 | Profile (details + change display name / username / password) | `/profile` | Sidebar footer user menu (single entry) | All members (renamed from `/settings` in v0.7.0; since v0.14.3 all four fields live in one "Your details" card, the password shows status only) |
 | SMTP | `/config/smtp` | Sidebar → Config | System admins only (fail-closed) |
 | Login page | `/login` | Direct / "Open preview" from the config page | **No permission needed** (pre-login, bare layout) |
-| Login page config | `/config/login` | Sidebar → Config | System admins only (fail-closed) |
+| Third-party sign-in config | `/config/third-party` | Sidebar → Config (**before SMTP**) | System admins only (fail-closed; public params + toggles for GitHub / Google / Feishu / DingTalk / WeCom) |
+| Login page config (layout + hero) | `/config/login` | Sidebar → Config | System admins only (fail-closed) |
+| Phone sign-in / SMS code / Forgot password | `/phone-login`, `/sms-login`, `/forgot-password` | Links on the login page | **No permission needed** (pre-login, bare layout; front-end demo — real verification belongs on the server) |
+| Error pages (401 / 500) | `/401`, `/500` | Direct | **No permission needed** (401 happens when there is no session; 500 cannot assume the shell is healthy) |
 | Components gallery | `/components` | Sidebar → Config | All members (shared-component catalog + live preview) |
 | Help / About | `/help` | **Sidebar footer user menu (below Profile)** | All members (features, version, third-party notices & trademarks) |
 
@@ -173,7 +176,7 @@ check script backs that up (`pnpm check:routes`).
 
 - **Fail-closed**: a page that is not registered is blocked, not allowed. Pages with no sidebar entry
   (Profile, for example) are registered too, so moving an entry cannot create a permission blind spot.
-- Button-level permissions ship only as the reserved `action.*` namespace — not implemented yet.
+- **Button-level permissions (landed in v0.15.0)**: `ACTION_CATALOG` ships two examples (`action.users.create`, `action.users.resetPassword`); the permissions page nests them under their owning page row. Actions use their own `action.*` namespace and are evaluated separately, so page visibility never implies permission to act; buttons are gated with `useCan()`.
 - Details: [`docs/route-permissions.md`](./docs/route-permissions.md) (Chinese).
 
 > ⚠️ Front-end permissions control visibility and direct access only — they are **not** an authorisation
@@ -198,9 +201,11 @@ REST API does not send CORS headers.
 
 ### Login-page template
 
-`/config/login` picks the layout (`centered-card` / `split-hero` / `fullscreen-card`), sets a hero image
-and manages the **public** parameters of the GitHub / Google entries; `/login` renders from that config
-and can be opened or previewed directly. The form uses a hand-built "paper" language: mono small-caps
+Configuration is split across two pages: `/config/login` picks the layout (`centered-card` / `split-hero` /
+`fullscreen-card`) and sets a hero image, while `/config/third-party` manages the **public** parameters of the
+third-party entries (GitHub / Google / Feishu / DingTalk / WeCom — all five with the same fields).
+`/login` renders from that config and can be opened or previewed directly; the domestic account flow
+additionally ships `/phone-login`, `/sms-login` and `/forgot-password` (demo placeholders). The form uses a hand-built "paper" language: mono small-caps
 labels, underline inputs, a mint accent line that grows on focus, and square mint primary buttons.
 
 ![Login page: third-party entries between two hairlines, underline inputs and a square mint primary button](docs/images/login.png)
@@ -235,6 +240,59 @@ existing one; resetting asks for confirmation.
 > ⚠️ **Preflight ≠ real connectivity**: a browser cannot open an SMTP socket, so the real handshake
 > (EHLO → STARTTLS → AUTH) must run server-side (`nodemailer`'s `transporter.verify()`).
 
+### Standard data table (list state lives in the URL)
+
+List pages no longer hand-roll their own table. `DataTable` (`@tanstack/react-table` **9.x**) unifies
+server-side pagination / sorting / column filtering / column visibility + density / row selection with a
+bulk-action bar / loading skeleton / three empty states, while `useTableUrlState` writes pagination, sorting
+and filters **into the URL** — so list state is shareable, survives a refresh, and works with back/forward.
+
+```tsx
+const tableState = useTableUrlState({ filterKeys: ['q', 'status'] })
+<DataTable columns={columns} data={rows} pageCount={pageCount}
+  pagination={tableState.pagination} onPaginationChange={tableState.setPagination} … />
+```
+
+> v9 is a breaking rewrite (`useReactTable` → `useTable`, `get*RowModel` → `create*RowModel`, and
+> `table.getState()` is gone). This repo keeps the feature composition in `TABLE_FEATURES`
+> (`components/data-table/features.ts`); pages only write `AppColumnDef<TData, TValue>`.
+
+### Global command palette
+
+`Ctrl/Cmd+K` (or the header search button) opens a command palette whose entries come from
+`ROUTE_CATALOG` plus the teams the current user can enter, filtered by permission. **The route catalog stays
+the single source** — register one line for a new page and the sidebar, the palette and the permissions page
+all pick it up. Once an AI-assisted project accumulates pages, this is the second navigation channel beside
+the sidebar.
+
+### Form contract (fields described by a zod schema)
+
+Validation is no longer rewritten per page: describe fields once in zod, and `useZodForm` handles values,
+validation and mapping `ZodError` into `FieldIssue` (reusing `FormField`'s look and its "report after blur,
+report everything after save" timing).
+
+```ts
+const profileFormSchema = defineFormSchema({
+  name: z.string().trim().min(1, 'settingsForm.nameRequired'),
+  email: z.string().trim().min(1, 'settingsForm.emailRequired').email('settingsForm.emailInvalid'),
+})
+const form = useZodForm<'name' | 'email'>(profileFormSchema, values, { t })
+```
+
+The settings page is grouped into **Profile / Appearance / Notifications** on top of it (appearance is just
+theme + density, notifications are just toggles).
+
+### Domestic account flow and error pages
+
+- **Account flow**: from the login page, `/phone-login` (phone) → `/sms-login` (6-digit code) →
+  `/forgot-password` (phone → code → new password). All three are **bare layouts usable before sign-in** and
+  are front-end demos only; real verification and SMS delivery belong on the server.
+- **Third-party**: GitHub / Google / Feishu / DingTalk / WeCom — all five with identical fields, configured on
+  `/config/third-party`.
+- **Error pages**: `/401` (session expired → back to sign-in), `/403` (role not allowed, `RouteForbidden`),
+  `/404`, and `/500` which **reuses** the error page with an error ID (ops only needs one value to trace).
+  Render failures are additionally caught by the route and global error boundaries.
+
 ### Shared components and the component gallery
 
 Use the shared components instead of inventing layout per page (details in
@@ -249,6 +307,9 @@ Use the shared components instead of inventing layout per page (details in
 | `NoteCallout` | Info / warning callouts |
 | `DescriptionList` | Label + value summaries |
 | `ActionBar` / `ActionButtons` | Action buttons (primary always rightmost, stacked on narrow screens) |
+| `DataTable` + `useTableUrlState` | Standard table: pagination / sorting / filtering / column visibility / row selection, state in the URL (**start here for a new list page**) |
+| `form-schema.ts` (`useZodForm`) | Form contract: zod schema → `FieldIssue`, reusing `FormField`'s look and error timing |
+| `CommandPalette` | `Ctrl/Cmd+K` global palette (reads the route catalog; pages need no wiring) |
 
 `/components` lists all 37 shared pieces in 8 groups, each with its **real import path, a one-line
 purpose and a live preview**. The catalog's single source is `src/config/component-catalog.ts` — adding a
@@ -287,7 +348,9 @@ font rendering and have not been measured on Linux yet).
 | Primitives | Radix UI | latest |
 | Routing | TanStack Router (file-based, per-route code splitting) | 1.x |
 | Data | TanStack Query | 5.x |
-| i18n | i18next + react-i18next | 26.x (en-US only for now) |
+| Data table | TanStack Table | 9.x (feature-composition API: `useTable` + `TABLE_FEATURES`, not the `/legacy` bridge) |
+| Form validation | zod | 4.x (schema as the contract, see `src/components/form-schema.ts`) |
+| i18n | i18next + react-i18next | 26.x (zh-CN default, plus zh-TW / en-US) |
 | State | zustand (locally persisted) | 5.x |
 | Package manager | pnpm | 12.9.1 (pinned via `packageManager`, same in CI) |
 | Runtime | Node.js | 24 (`engines.node` pinned to `>=24 <25`; `@types/node` tracks the 24 line) |
@@ -358,14 +421,14 @@ cp .env.example .env      # .env is gitignored
 | `pnpm lint` | ESLint |
 | `pnpm typecheck` | Type check only |
 | `pnpm test` | vitest — pure functions (permission semantics, catalog invariants, SMTP rules, env handling) |
-| `pnpm check:i18n` | Locale key alignment |
+| `pnpm check:i18n` | Locale key alignment across zh-CN / zh-TW / en-US |
 | `pnpm check:i18n:keys` | Reverse key check: every literal key used in code exists in the dictionary |
 | `pnpm check:routes` | Route files ↔ permission catalog consistency (catches the fail-open gap) |
 | `pnpm check:team-routes` | Team-slug routing (Chrome CDP, 16 cases; needs `pnpm build`) |
 | `pnpm check:permissions` | Page permissions (static self-check + browser cases; needs `pnpm build`) |
 | `pnpm check:filters` | List filters (static self-check + 7 page cases incl. geometry; needs `pnpm build`) |
 | `pnpm check:smtp` | SMTP configuration (rule assertions + 6 page cases; needs `pnpm build`) |
-| `pnpm check:login` | Login page (domain assertions + 7 page cases: style switch, provider toggles, validation blocking, reset to defaults; needs `pnpm build`) |
+| `pnpm check:login` | Login page (domain assertions + 8 page cases: style switch, provider toggles, validation blocking, reset to defaults, standalone third-party config page; needs `pnpm build`) |
 | `pnpm check:versions` | Dependency drift check against the registry `latest` tag; prereleases (`-dev.` / `-beta.` / `-rc.`) are also compared against the `next` channel (`--md` / `--json` / `--strict`) |
 | `pnpm check:shadcn-drift` | Component drift check: compares every `src/components/ui/*` primitive against the upstream registry, auto-filtering local conventions (`cn` import path, no `"use client"`) so only real diffs are reported (read-only, ~2-3 min) |
 | `node scripts/capture-readme-shots.mjs` | Regenerate this README's four screenshots (needs `pnpm build`; writes to `docs/images/`) |
@@ -392,10 +455,11 @@ Suites that drive a browser need a recent `pnpm build` first — they run agains
 
 ## Roadmap
 
-- [x] Phase 0 — scaffolding, TypeScript 7 toolchain, i18n framework (en-US), CI
+- [x] Phase 0 — scaffolding, TypeScript 7 toolchain, i18n framework, CI
 - [x] Phase 1 — layout, workspace pages, organisation management, profile, config, help, shared components
 - [x] Phase 2 — list-filter bar, dependency/toolchain alignment
 - [x] Phase 3 — **generic starting point**: env-driven site binding, deploy sample, environment check, English README
+- [x] Phase 3.5 — **shared primitives** (Chinese-first trilingual UI, standard data table, command palette, form contract, domestic account flow, 401/500 pages, button-level permissions)
 - [x] Phase 4 — **AI starting point**: `src/lib/ai`, streaming client, zero-config demo provider, `/ai` page, proxy contract
 - [ ] Phase 5 (optional) — SQLite backend (Drizzle), dual-database CI matrix, server-side JWT signing
 - [ ] v1 — pure front-end runnable template, bilingual docs, demo site

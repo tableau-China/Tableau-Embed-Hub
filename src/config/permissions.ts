@@ -175,6 +175,17 @@ export const ROUTE_CATALOG = [
     navHidden: true,
   },
   {
+    // 系统配置 → 第三方联合登录：GitHub / Google / 飞书 / 钉钉 / 企业微信 的**公开**参数。
+    // 与 SMTP 同为系统级配置，同样 fail-closed（defaultRoles 为空 = 默认只有系统管理员可见）。
+    // 放在 SMTP 之前（侧栏顺序：第三方登录 → SMTP → 登录页）。
+    key: 'page.config.thirdParty',
+    to: '/config/third-party',
+    scope: 'global',
+    group: 'config',
+    labelKey: 'nav.thirdParty',
+    defaultRoles: [],
+  },
+  {
     // 系统配置 → SMTP 邮件服务：跨团队的系统级配置，按 fail-closed 默认**只有系统管理员**可见
     key: 'page.config.smtp',
     to: '/config/smtp',
@@ -247,34 +258,46 @@ export const ROUTE_ENTRIES: readonly RouteEntry[] = ROUTE_CATALOG
 /* ============================== 动作（按钮级）权限：命名空间预留 ============================== */
 
 /**
- * 动作（按钮级）权限目录 —— **本版仅预留结构，尚无条目**（本次只落地路由层权限）。
+ * 动作（按钮级）权限目录 —— 已登记两条示范条目（Users 页的「新建用户」「重置口令」）。
  *
  * 约定：`action.<页面分支>.<动作>`，例如
- *   `action.workbooks.create`     —— Workbooks 页「新建」按钮
- *   `action.users.create`         —— Users 页「新建用户」按钮
+ *   `action.users.create`        —— Users 页「新建用户」按钮
+ *   `action.users.resetPassword` —— Users 页「重置口令」按钮
  *
  * 为什么单独开 `action.*` 分支，而不是挂在页面键下面：
- * 授权支持通配，若动作写成 `page.workbooks.create`，一条 `page.workbooks.*`
- * （本意是「workbooks 分支下的页面」）会顺带把动作权限一起授出去 —— 页面可见 ≠ 允许操作。
+ * 授权支持通配，若动作写成 `page.users.create`，一条 `page.users.*`
+ * （本意是「users 分支下的页面」）会顺带把动作权限一起授出去 —— 页面可见 ≠ 允许操作。
  * 两个分支互不命中，页面授权与动作授权可以分别收紧。
  *
  * 落地动作权限时的步骤：
  *   1. 在 ACTION_CATALOG 登记 `{ key, owner, labelKey }`（owner = 所属页面权限键）；
- *   2. 把 `ActionKey` 改成 `(typeof ACTION_CATALOG)[number]['key']`；
- *   3. 页面里用 `useCan()`（或 `<Can permission="action.…">`）包住按钮，
- *      权限页会自动把动作行嵌在所属页面行下面（渲染逻辑已就绪）。
+ *   2. 页面里用 `useCan()('action.…')` 包住按钮（推荐 `<Can permission="action.…">`）；
+ *   3. 权限页会自动把动作行嵌在所属页面行下面（渲染逻辑见 features/permissions）。
+ *
+ * 默认授权：动作条目**没有** defaultRoles 字段，因此 `deriveDefaultGrants` 不会授给任何可编辑
+ * 角色 —— 只有系统管理员（恒为 `*`）默认持有。这与「管理动作只给管理员」一致；
+ * 要让某个团队岗位也能操作，在权限页对角色勾选对应动作键即可。
  */
-export const ACTION_CATALOG: readonly {
+export interface ActionEntry {
   /** 权限键：`action.<页面分支>.<动作>` */
-  key: string
+  readonly key: string
   /** 所属页面权限键（权限页据此把动作行嵌到页面行下） */
-  owner: string
-  /** 按钮文案对应的 i18n key */
-  labelKey: string
-}[] = []
+  readonly owner: RouteKey
+  /** 按钮文案对应的 i18n key（复用页面按钮的既有文案，避免同一按钮两套叫法） */
+  readonly labelKey: string
+}
 
-/** 动作权限键 —— 待 ACTION_CATALOG 落地后改为其键联合，`PermissionKey` 会自动扩展 */
-export type ActionKey = never
+export const ACTION_CATALOG = [
+  { key: 'action.users.create', owner: 'page.users', labelKey: 'users.newUser' },
+  {
+    key: 'action.users.resetPassword',
+    owner: 'page.users',
+    labelKey: 'users.resetPassword',
+  },
+] as const satisfies readonly ActionEntry[]
+
+/** 动作权限键 —— 由目录派生，新增条目自动进入 PermissionKey */
+export type ActionKey = (typeof ACTION_CATALOG)[number]['key']
 
 /** 全量权限键（当前 = 路由键） */
 export type PermissionKey = RouteKey | ActionKey

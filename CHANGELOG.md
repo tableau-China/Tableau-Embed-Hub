@@ -6,7 +6,9 @@
 
 | 版本 | package.json | 侧边栏显示 | PROGRESS.md | CHANGELOG 条目 | 日期 |
 | --- | --- | --- | --- | --- | --- |
-| 0.14.8 | ✅ `0.14.8` | ✅ `v0.14.8`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0148---2026-10-23) | 2026-10-23 || 0.14.7 | ✅ `0.14.7` | ✅ `v0.14.7`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0147---2026-10-23) | 2026-10-23 |
+| 0.15.0 | ✅ `0.15.0` | ✅ `v0.15.0`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0150---2026-11-08) | 2026-11-08 |
+| 0.14.8 | ✅ `0.14.8` | ✅ `v0.14.8`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0148---2026-10-23) | 2026-10-23 |
+| 0.14.7 | ✅ `0.14.7` | ✅ `v0.14.7`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0147---2026-10-23) | 2026-10-23 |
 | 0.14.6 | ✅ `0.14.6` | ✅ `v0.14.6`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0146---2026-10-23) | 2026-10-23 |
 | 0.14.5 | ✅ `0.14.5` | ✅ `v0.14.5`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0145---2026-10-23) | 2026-10-23 |
 | 0.14.4 | ✅ `0.14.4` | ✅ `v0.14.4`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0144---2026-10-23) | 2026-10-23 |
@@ -44,6 +46,67 @@
 
 > 📌 **0.13.1 的范围**：把 2026-10-09 与 2026-10-11 两条「未发布」内容线**一起收口**（TS 7 dev 刷新、README 排版重做、
 > 登录框「纸上语言」换装），并补上 README 宣传向重构、页面截图、`@/` 别名修复与文档绝对路径订正。
+
+## [0.15.0] - 2026-11-08
+
+### Added（底座能力）：中文默认界面 + 标准数据表 + 命令面板 + 表单契约 + 国内账号流
+
+这一版把「底座」补齐到可以直接被别的项目接走：列表、导航、语言、表单、账号流五件事各有一套公共件，
+新页面照着抄即可，而不是每页重写。
+
+### 落点
+
+| 文件 | 改动 |
+| --- | --- |
+| `src/i18n/locales/zh-CN/common.json`、`zh-TW/common.json` | **新增**两套完整词典（各 1119+ key，与 en-US 严格同键） |
+| `src/i18n/index.ts` | 默认语言改为 **zh-CN**；其余语言按需 `dynamic import`；初始语言显式读 `localStorage.language`（显式设 `lng` 会让 i18next 的 detector 失效，这是「切了英文刷新又变回中文」的根因）；缺失词条经 `logger` 在 DEV 提示 |
+| `src/components/language-toggle.tsx` | 三语切换（简体中文 / 繁體中文 / English），语言目录来自 `src/i18n/index.ts` 单一数据源 |
+| `src/lib/i18n-format.ts` | **新增**：日期/时间/数字按当前语言格式化，钉死「一周从周一开始」（`WEEK_START = 1`）；`lib/utils.formatDateTime` 与各页面的 `toLocale*` 全部收口到这里 |
+| `src/components/data-table/*`、`src/hooks/use-table-url-state.ts` | **新增**标准数据表公共件（排序/筛选/分页/行选择/列显隐+密度、服务端模式）+ 把列表状态挂到 URL 的 hook；`/users` 作为首个使用者重写 |
+| `src/components/command-palette.tsx`、`src/hooks/use-command-palette.ts` | **新增**全局命令面板（`Ctrl/Cmd+K`），条目来自 `ROUTE_CATALOG` + 当前团队，权限过滤；`header` 增加触发按钮 |
+| `src/components/form-schema.ts`、`src/features/settings/*` | **新增** zod 表单契约（`defineFormSchema` + `useZodForm` → 复用 `FormField` 的 `FieldIssue` 与「碰过才报」时机）；设置页收成 **资料 / 外观 / 通知** 三块 |
+| `src/features/auth-phone/*`、`src/routes/{phone-login,sms-login,forgot-password}.tsx` | **新增**国内账号流三页（手机号登录 / 验证码 / 忘记密码，纯前端演示，真实校验留给服务端） |
+| `src/lib/login.ts`、`src/features/login/*` | 第三方目录扩为 5 家：GitHub / Google + **飞书 / 钉钉 / 企业微信**；国内三家用 `kind: 'domestic'` 标记，登录页单独一行渲染，**配置项与 Google 完全一致**（Client ID / 授权端点 / 回调 / scope） |
+| `src/routes/config.third-party.tsx`、`src/features/config/login-config-page.tsx` | **拆页**：第三方 provider 配置独立成 `/config/third-party`，`/config/login` 只保留登录样式 + 宣传图；两页共用同一份 `LoginConfig` |
+| `src/config/permissions.ts` | **按钮级权限落地**：`ACTION_CATALOG` 登记 `action.users.create` / `action.users.resetPassword`，`ActionKey` 由目录派生 |
+| `src/features/permissions/permissions-page.tsx` | 动作行嵌在所属页面行下面（缩进 + 「按钮」徽章）；整列「All / Clear」一并覆盖动作键 |
+| `src/routes/users.tsx` | 「添加用户」「重置密码」两个按钮改由 `useCan()` 守卫（页面可见 ≠ 允许操作） |
+| `src/features/errors/error-pages.tsx`、`src/routes/{401,500}.tsx` | **新增** 401（会话失效 → 回登录）与 500（**复用**现有带 errorId 的错误页，不另写一套视觉） |
+| `src/routes/t.$teamSlug.index.tsx`、`src/features/tableau/dashboard-recents-card.tsx`、`src/features/registry-ui.tsx` | **工作台重做**：快捷入口（按权限从目录派生）+ 待处理事项（冻结账号/冻结团队/空团队）+ 团队概览（成员与岗位分布）+ 可选功能区块（Tableau「最近访问」）。**移除全部假数据**（收入 / 在线率 / 活跃任务） |
+| `src/components/thumbnail-card.tsx`、三个 Tableau 列表页 | 缩略图样式对齐参考实现：卡片标题独占一行、`info`/「更多」下移到元数据行（日期 · info · 访问次数 靠左，更多靠右）；网格改用 `repeat(auto-fill, minmax(200px, 1fr))`；新增 `overlayCaption` / `dateTitle` |
+| `package.json` | 依赖新增 `@tanstack/react-table ^9.3.1`、`zod ^4.6.7` |
+| `scripts/capture-readme-shots.mjs` | **修既有 bug**：v0.14.9 加了登录会话门禁后，脚本没有种会话，`/users`、`/permissions`、`/t/*` 全被重定向到 `/login`，README 四张截图实际全是登录页（两张图字节数完全相同即是证据）。现改为先 `seedDemoSession()` 再截图，并把语言固定为 zh-CN、种几条「最近访问 / 收藏」让图能体现对应区块 |
+| `README.md` / `README.en.md` / `docs/images/*.png` | 同步 v0.15.0：技术栈补 TanStack Table 9 / zod、按钮级权限从「未实现」改为已落地、新增四节（标准数据表 / 命令面板 / 表单契约 / 国内账号流与错误页）、通用件表与路线图补条目；四张截图按新界面重拍 |
+
+### Changed（破坏性 / 行为变更）
+
+| 变更 | 影响与迁移 |
+| --- | --- |
+| **默认界面语言 zh-CN** | 首次访问不再是英文。`localStorage.language` 有值则尊重（切过英文的用户不受影响）；`en-US` 词典保留并作为第二种语言 |
+| **`/config/login` 拆分** | 第三方 provider 配置移到 `/config/third-party`（侧栏顺序：**第三方登录 → SMTP → 登录页 → 组件**）；`/config` 的落点改为 `third-party → smtp → login` |
+| **`@tanstack/react-table` 9.x** | v9 是破坏性重写（`useReactTable` → `useTable`、`get*RowModel` → `create*RowModel`、`table.getState()` 移除）。本仓库用 `TABLE_FEATURES`（`stockFeatures` + 六个行模型工厂）统一特性组合，页面只写 `AppColumnDef<TData, TValue>` |
+| **`ACTION_CATALOG` 不再为空** | 权限矩阵多出两行；已持久化的授权矩阵里没有这两个键 = 未授权（fail-closed），系统管理员恒为 `*` 不受影响 |
+| **浏览器校验脚本固定 en-US** | `scripts/lib/seed-session.mjs` 新增 `resetStorage()`：每个用例清空 localStorage 后把 `language` 钉回 `en-US`。这些脚本断言的是**行为**，与产品默认中文互不影响；否则会把「中文渲染」误判成回归 |
+
+### 设计说明
+
+| 决策 | 理由 |
+| --- | --- |
+| 语言不交给 LanguageDetector 决定 | 显式设 `lng` 会让 detector 的 localStorage 检测失效；而底座要求「首访中文」，同时必须尊重用户手动切换（以及 CI 里钉 en-US 的浏览器用例），因此显式读 `localStorage.language`，缺失才回落 zh-CN |
+| 国内三家并入 `OAUTH_PROVIDERS` 而非另开目录 | 用户要求「与 Google 同等待遇」。合并后配置页/预检/归一化/登录页渲染全部复用一套代码；代价是 `login.test.ts` 与 `check:login` 的目录断言要同步改成 5 家 |
+| 数据表用 v9 原生 API，不走 `/legacy` | v9 自带 v8 兼容层，但那是过渡入口；新项目直接用 `useTable` + 特性组合，避免一年后再迁一次 |
+| 动作用 `action.*` 独立命名空间 | 授权支持通配；若写成 `page.users.create`，一条 `page.users.*` 会顺带把动作权限授出去 —— 页面可见 ≠ 允许操作 |
+| 500 页复用现有错误页 | 运维只认「错误号」一个值；两套视觉会让用户报错时不知道该抄哪个 |
+
+### 本地验证
+
+`pnpm typecheck` 0 error；`pnpm lint` 0 error（20 条既有 fast-refresh warning）；`pnpm build` 通过；
+`pnpm test` **135 passed**；`check:i18n`（三语 1131 key 全对齐）/ `check:i18n:keys` / `check:routes` 全绿；
+浏览器套件：`check:filters` 7/7、`check:login` **8/8**（新增 `/config/third-party` 用例）、`check:account` 8/8、
+`check:permissions` 15/15（**17 路由 × 5 角色**，矩阵含 2 行动作权限）、`check:smtp` 6/6、`check:team-routes` 16/16。
+
+> 迁移提示：老浏览器若已存授权矩阵，`/config/third-party` 与新动作键均视为未授权（fail-closed），
+> 系统管理员在 `/permissions` 点一次「补齐默认授权」即可。
 
 ## [0.14.8] - 2026-10-23
 

@@ -6,6 +6,7 @@ import { Clock, Trash2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { formatDate as formatI18nDate } from '@/lib/i18n-format'
 import { ThumbnailCard } from '@/components/thumbnail-card'
 import {
   clearRecents,
@@ -21,8 +22,7 @@ export const Route = createFileRoute('/t/$teamSlug/recents')({
 })
 
 function formatDate(iso: string): string {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString()
+  return formatI18nDate(iso)
 }
 
 function RecentsPage() {
@@ -47,7 +47,7 @@ function RecentsPage() {
       ) : (
         <>
           {/* 网格直接开头：与 favorites 一致，顶部不再有独占一行的空按钮 */}
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(200px,1fr))]">
             {recents.map((r) => (
               <ThumbnailCard
                 key={`${r.workbook}/${r.view}`}
@@ -62,6 +62,7 @@ function RecentsPage() {
                 }}
                 thumbnailQuery={resolvedViewPreviewQueryOptions(r.workbook, r.view)}
                 updatedAt={r.accessedAt}
+                dateTitle={t('thumbnailCard.accessedAt')}
                 showFavorite
                 isFavorited={isFavorite(r.workbook, r.view)}
                 onToggleFavorite={() => toggleFavorite(r.workbook, r.view)}

@@ -40,6 +40,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'
+import { formatDate } from '@/lib/i18n-format'
 import { useQuery, type UndefinedInitialDataOptions } from '@tanstack/react-query'
 import { imageBlobQueryOptions, useObjectUrl } from '@/lib/thumbnail-query'
 
@@ -95,6 +96,18 @@ export interface ThumbnailCardProps {
   updatedAt?: string
   accessCount?: number
   titleSuffix?: React.ReactNode
+  /**
+   * 紧凑模式标题遮罩下的第二行（如「3 分钟前访问」）。
+   * 仅 `variant='compact'` 生效；完整卡片模式下访问时间在元数据行展示，无需传。
+   */
+  overlayCaption?: string
+  /**
+   * `updatedAt` 的语义说明，只作为日期文字的悬浮提示。
+   *
+   * ⚠️ 收藏 / 最近访问页展示的往往是「我上次访问它的时间」而不是内容修改时间，
+   * 不给提示用户无法判断这个日期到底是什么。本组件不碰 i18n，由调用方传已翻译文案。
+   */
+  dateTitle?: string
 
   // ---- 收藏功能 ----
   showFavorite?: boolean
@@ -497,6 +510,8 @@ export function ThumbnailCard({
   hideFavoriteMenu = false,
   contentClassName = '',
   titleSuffix,
+  overlayCaption,
+  dateTitle,
 }: ThumbnailCardProps) {
   const { t } = useTranslation()
   const resolvedAspect = aspectRatio || (variant === 'compact' ? '4/3' : '16/9')
@@ -568,9 +583,12 @@ export function ThumbnailCard({
           style={{ aspectRatio: resolvedAspect }}
         >
           {thumbnailBody}
-          {/* 标题遮罩 */}
+          {/* 标题遮罩（可选第二行 overlayCaption，如相对访问时间） */}
           <div className='absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-1.5'>
             <p className='text-white text-sm font-medium truncate'>{name}</p>
+            {overlayCaption && (
+              <p className='truncate text-[11px] text-white/75'>{overlayCaption}</p>
+            )}
           </div>
           {showFavorite && onToggleFavorite && (
             <FavoriteButton
@@ -640,27 +658,17 @@ export function ThumbnailCard({
         </div>
       </Link>
 
-      {/* 信息区域 */}
+      {/* 信息区域（对齐 tableau_plus 的排布：标题独占一行，图标类入口全部下移到元数据行） */}
       <div className={cn('p-3 space-y-1', contentClassName)}>
-        {/* 第一行：标题 + titleSuffix + info + 更多 */}
+        {/* 第一行：标题 + titleSuffix（info 与更多菜单下移到元数据行：
+            标题独占一行，长标题有完整宽度可用，也不会被右侧图标挤掉） */}
         <div className='flex items-start gap-1.5'>
           <Link to={linkTo as never} params={linkParams as never} search={linkSearch as never} className='flex-1 min-w-0'>
-            <p className='font-medium text-sm truncate leading-tight'>
+            <p className='font-normal text-sm truncate leading-tight'>
               {name}
               {titleSuffix && <span className='font-normal text-muted-foreground ml-1'>{titleSuffix}</span>}
             </p>
           </Link>
-          {showInfo && (
-            <InfoPopover
-              title={infoTitle || name}
-              description={infoDescription}
-              metaRows={infoMetaRows}
-              triggerLabel={t('thumbnailCard.viewDetails')}
-            />
-          )}
-          {allMenuItems.length > 0 && (
-            <MoreMenu items={allMenuItems} triggerLabel={t('thumbnailCard.moreActions')} />
-          )}
         </div>
 
         {/* 第二行：subtitle */}
@@ -670,20 +678,35 @@ export function ThumbnailCard({
           </p>
         )}
 
-        {/* 第三行：访问次数 + 日期 */}
-        {(accessCount != null || updatedAt) && (
-          <div className='flex items-center justify-between'>
-            {accessCount != null && (
-              <span className='text-xs text-muted-foreground flex items-center gap-1'>
-                <Eye className='h-3 w-3' />
-                {accessCount}
-                {isHot && <Flame className='h-3 w-3 text-amber-500' />}
-              </span>
-            )}
-            {updatedAt && (
-              <span className='text-xs text-muted-foreground ml-auto'>
-                {new Date(updatedAt).toLocaleDateString()}
-              </span>
+        {/* 元数据行：日期 · info · 访问次数 靠左，更多菜单靠右。
+            日期放在 info 左侧是按扫视优先级排（日期最先要，info 是主动查询入口）；
+            四者并成一行后，标题行只剩标题，整卡少一段右侧留白，更紧凑。 */}
+        {(updatedAt || showInfo || accessCount != null || allMenuItems.length > 0) && (
+          <div className='flex items-center justify-between gap-1.5'>
+            <span className='flex min-w-0 items-center gap-1'>
+              {updatedAt && (
+                <span className='text-xs text-muted-foreground truncate' title={dateTitle}>
+                  {formatDate(updatedAt)}
+                </span>
+              )}
+              {showInfo && (
+                <InfoPopover
+                  title={infoTitle || name}
+                  description={infoDescription}
+                  metaRows={infoMetaRows}
+                  triggerLabel={t('thumbnailCard.viewDetails')}
+                />
+              )}
+              {accessCount != null && (
+                <span className='text-xs text-muted-foreground flex items-center gap-1'>
+                  <Eye className='h-3 w-3' />
+                  {accessCount}
+                  {isHot && <Flame className='h-3 w-3 text-amber-500' />}
+                </span>
+              )}
+            </span>
+            {allMenuItems.length > 0 && (
+              <MoreMenu items={allMenuItems} triggerLabel={t('thumbnailCard.moreActions')} />
             )}
           </div>
         )}

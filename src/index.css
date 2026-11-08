@@ -151,3 +151,18 @@
     @apply font-sans;
     }
 }
+/* ── 界面密度（设置页 · 外观）─────────────────────────────────────────────
+ * 由 features/settings/density.ts 写到 <html data-density>。紧凑模式只收紧
+ * 全局的间距节奏（行高与内边距），不改变字号与颜色，避免「一开紧凑就变小字」。
+ * 放在基础层之外，单独覆盖，主题切换不会互相干扰。 */
+html[data-density='compact'] {
+  --density-space: 0.75;
+}
+html[data-density='compact'] [data-slot='card-content'] {
+  padding-top: calc(var(--spacing) * 3);
+  padding-bottom: calc(var(--spacing) * 3);
+}
+html[data-density='compact'] [data-slot='tabs-content'],
+html[data-density='compact'] [data-slot='tabs-content'] > * {
+  gap: calc(var(--spacing) * 3);
+}

@@ -13,6 +13,7 @@ import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import '@/i18n'
+import { applyStoredDensity } from '@/features/settings/density'
 import { installGlobalErrorReporting } from '@/lib/error-reporting'
 import { queryClient } from '@/lib/query-client'
 import { routeTree } from './routeTree.gen'
@@ -30,6 +31,7 @@ const router = createRouter({
 
 // 兜住不在 React 渲染路径上的异常（事件回调 / 异步 promise / 第三方脚本）
 installGlobalErrorReporting()
+applyStoredDensity()
 
 /** DevTools 仅在开发构建懒加载（生产 bundle 不包含） */
 const ReactQueryDevtools = import.meta.env.DEV

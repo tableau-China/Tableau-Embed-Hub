@@ -11,15 +11,20 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SplatRouteImport } from './routes/$'
+import { Route as R401RouteImport } from './routes/401'
+import { Route as R500RouteImport } from './routes/500'
 import { Route as AiRouteImport } from './routes/ai'
 import { Route as ComponentsRouteImport } from './routes/components'
 import { Route as ConfigRouteImport } from './routes/config'
 import { Route as FavoritesRouteImport } from './routes/favorites'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PermissionsRouteImport } from './routes/permissions'
+import { Route as PhoneLoginRouteImport } from './routes/phone-login'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RecentsRouteImport } from './routes/recents'
+import { Route as SmsLoginRouteImport } from './routes/sms-login'
 import { Route as TeamsRouteImport } from './routes/teams'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as ViewsRouteImport } from './routes/views'
@@ -27,6 +32,7 @@ import { Route as WorkbooksRouteImport } from './routes/workbooks'
 import { Route as ConfigIndexRouteImport } from './routes/config.index'
 import { Route as ConfigLoginRouteImport } from './routes/config.login'
 import { Route as ConfigSmtpRouteImport } from './routes/config.smtp'
+import { Route as ConfigThirdPartyRouteImport } from './routes/config.third-party'
 import { Route as TTeamSlugRouteImport } from './routes/t.$teamSlug'
 import { Route as TTeamSlugIndexRouteImport } from './routes/t.$teamSlug.index'
 import { Route as TTeamSlugFavoritesRouteImport } from './routes/t.$teamSlug.favorites'
@@ -44,6 +50,16 @@ const IndexRoute = IndexRouteImport.update({
 const SplatRoute = SplatRouteImport.update({
   id: '/$',
   path: '/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const R401Route = R401RouteImport.update({
+  id: '/401',
+  path: '/401',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const R500Route = R500RouteImport.update({
+  id: '/500',
+  path: '/500',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AiRoute = AiRouteImport.update({
@@ -66,6 +82,11 @@ const FavoritesRoute = FavoritesRouteImport.update({
   path: '/favorites',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HelpRoute = HelpRouteImport.update({
   id: '/help',
   path: '/help',
@@ -81,6 +102,11 @@ const PermissionsRoute = PermissionsRouteImport.update({
   path: '/permissions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PhoneLoginRoute = PhoneLoginRouteImport.update({
+  id: '/phone-login',
+  path: '/phone-login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -89,6 +115,11 @@ const ProfileRoute = ProfileRouteImport.update({
 const RecentsRoute = RecentsRouteImport.update({
   id: '/recents',
   path: '/recents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SmsLoginRoute = SmsLoginRouteImport.update({
+  id: '/sms-login',
+  path: '/sms-login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TeamsRoute = TeamsRouteImport.update({
@@ -124,6 +155,11 @@ const ConfigLoginRoute = ConfigLoginRouteImport.update({
 const ConfigSmtpRoute = ConfigSmtpRouteImport.update({
   id: '/smtp',
   path: '/smtp',
+  getParentRoute: () => ConfigRoute,
+} as any)
+const ConfigThirdPartyRoute = ConfigThirdPartyRouteImport.update({
+  id: '/third-party',
+  path: '/third-party',
   getParentRoute: () => ConfigRoute,
 } as any)
 const TTeamSlugRoute = TTeamSlugRouteImport.update({
@@ -171,21 +207,27 @@ const TTeamSlugTableauUsersRoute = TTeamSlugTableauUsersRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
+  '/401': typeof R401Route
+  '/500': typeof R500Route
   '/ai': typeof AiRoute
   '/components': typeof ComponentsRoute
   '/config': typeof ConfigRouteWithChildren
   '/favorites': typeof FavoritesRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/permissions': typeof PermissionsRoute
+  '/phone-login': typeof PhoneLoginRoute
   '/profile': typeof ProfileRoute
   '/recents': typeof RecentsRoute
+  '/sms-login': typeof SmsLoginRoute
   '/teams': typeof TeamsRoute
   '/users': typeof UsersRoute
   '/views': typeof ViewsRoute
   '/workbooks': typeof WorkbooksRoute
   '/config/login': typeof ConfigLoginRoute
   '/config/smtp': typeof ConfigSmtpRoute
+  '/config/third-party': typeof ConfigThirdPartyRoute
   '/t/$teamSlug': typeof TTeamSlugRouteWithChildren
   '/config/': typeof ConfigIndexRoute
   '/t/$teamSlug/favorites': typeof TTeamSlugFavoritesRoute
@@ -199,20 +241,26 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
+  '/401': typeof R401Route
+  '/500': typeof R500Route
   '/ai': typeof AiRoute
   '/components': typeof ComponentsRoute
   '/favorites': typeof FavoritesRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/permissions': typeof PermissionsRoute
+  '/phone-login': typeof PhoneLoginRoute
   '/profile': typeof ProfileRoute
   '/recents': typeof RecentsRoute
+  '/sms-login': typeof SmsLoginRoute
   '/teams': typeof TeamsRoute
   '/users': typeof UsersRoute
   '/views': typeof ViewsRoute
   '/workbooks': typeof WorkbooksRoute
   '/config/login': typeof ConfigLoginRoute
   '/config/smtp': typeof ConfigSmtpRoute
+  '/config/third-party': typeof ConfigThirdPartyRoute
   '/config': typeof ConfigIndexRoute
   '/t/$teamSlug/favorites': typeof TTeamSlugFavoritesRoute
   '/t/$teamSlug/recents': typeof TTeamSlugRecentsRoute
@@ -226,21 +274,27 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
+  '/401': typeof R401Route
+  '/500': typeof R500Route
   '/ai': typeof AiRoute
   '/components': typeof ComponentsRoute
   '/config': typeof ConfigRouteWithChildren
   '/favorites': typeof FavoritesRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/permissions': typeof PermissionsRoute
+  '/phone-login': typeof PhoneLoginRoute
   '/profile': typeof ProfileRoute
   '/recents': typeof RecentsRoute
+  '/sms-login': typeof SmsLoginRoute
   '/teams': typeof TeamsRoute
   '/users': typeof UsersRoute
   '/views': typeof ViewsRoute
   '/workbooks': typeof WorkbooksRoute
   '/config/login': typeof ConfigLoginRoute
   '/config/smtp': typeof ConfigSmtpRoute
+  '/config/third-party': typeof ConfigThirdPartyRoute
   '/t/$teamSlug': typeof TTeamSlugRouteWithChildren
   '/config/': typeof ConfigIndexRoute
   '/t/$teamSlug/favorites': typeof TTeamSlugFavoritesRoute
@@ -256,21 +310,27 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/$'
+    | '/401'
+    | '/500'
     | '/ai'
     | '/components'
     | '/config'
     | '/favorites'
+    | '/forgot-password'
     | '/help'
     | '/login'
     | '/permissions'
+    | '/phone-login'
     | '/profile'
     | '/recents'
+    | '/sms-login'
     | '/teams'
     | '/users'
     | '/views'
     | '/workbooks'
     | '/config/login'
     | '/config/smtp'
+    | '/config/third-party'
     | '/t/$teamSlug'
     | '/config/'
     | '/t/$teamSlug/favorites'
@@ -284,20 +344,26 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/$'
+    | '/401'
+    | '/500'
     | '/ai'
     | '/components'
     | '/favorites'
+    | '/forgot-password'
     | '/help'
     | '/login'
     | '/permissions'
+    | '/phone-login'
     | '/profile'
     | '/recents'
+    | '/sms-login'
     | '/teams'
     | '/users'
     | '/views'
     | '/workbooks'
     | '/config/login'
     | '/config/smtp'
+    | '/config/third-party'
     | '/config'
     | '/t/$teamSlug/favorites'
     | '/t/$teamSlug/recents'
@@ -310,21 +376,27 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/$'
+    | '/401'
+    | '/500'
     | '/ai'
     | '/components'
     | '/config'
     | '/favorites'
+    | '/forgot-password'
     | '/help'
     | '/login'
     | '/permissions'
+    | '/phone-login'
     | '/profile'
     | '/recents'
+    | '/sms-login'
     | '/teams'
     | '/users'
     | '/views'
     | '/workbooks'
     | '/config/login'
     | '/config/smtp'
+    | '/config/third-party'
     | '/t/$teamSlug'
     | '/config/'
     | '/t/$teamSlug/favorites'
@@ -339,15 +411,20 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SplatRoute: typeof SplatRoute
+  R401Route: typeof R401Route
+  R500Route: typeof R500Route
   AiRoute: typeof AiRoute
   ComponentsRoute: typeof ComponentsRoute
   ConfigRoute: typeof ConfigRouteWithChildren
   FavoritesRoute: typeof FavoritesRoute
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
   HelpRoute: typeof HelpRoute
   LoginRoute: typeof LoginRoute
   PermissionsRoute: typeof PermissionsRoute
+  PhoneLoginRoute: typeof PhoneLoginRoute
   ProfileRoute: typeof ProfileRoute
   RecentsRoute: typeof RecentsRoute
+  SmsLoginRoute: typeof SmsLoginRoute
   TeamsRoute: typeof TeamsRoute
   UsersRoute: typeof UsersRoute
   ViewsRoute: typeof ViewsRoute
@@ -369,6 +446,20 @@ declare module '@tanstack/react-router' {
       path: '/$'
       fullPath: '/$'
       preLoaderRoute: typeof SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/401': {
+      id: '/401'
+      path: '/401'
+      fullPath: '/401'
+      preLoaderRoute: typeof R401RouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/500': {
+      id: '/500'
+      path: '/500'
+      fullPath: '/500'
+      preLoaderRoute: typeof R500RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ai': {
@@ -399,6 +490,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FavoritesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/help': {
       id: '/help'
       path: '/help'
@@ -420,6 +518,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PermissionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/phone-login': {
+      id: '/phone-login'
+      path: '/phone-login'
+      fullPath: '/phone-login'
+      preLoaderRoute: typeof PhoneLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile': {
       id: '/profile'
       path: '/profile'
@@ -432,6 +537,13 @@ declare module '@tanstack/react-router' {
       path: '/recents'
       fullPath: '/recents'
       preLoaderRoute: typeof RecentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sms-login': {
+      id: '/sms-login'
+      path: '/sms-login'
+      fullPath: '/sms-login'
+      preLoaderRoute: typeof SmsLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/teams': {
@@ -481,6 +593,13 @@ declare module '@tanstack/react-router' {
       path: '/smtp'
       fullPath: '/config/smtp'
       preLoaderRoute: typeof ConfigSmtpRouteImport
+      parentRoute: typeof ConfigRoute
+    }
+    '/config/third-party': {
+      id: '/config/third-party'
+      path: '/third-party'
+      fullPath: '/config/third-party'
+      preLoaderRoute: typeof ConfigThirdPartyRouteImport
       parentRoute: typeof ConfigRoute
     }
     '/t/$teamSlug': {
@@ -545,12 +664,14 @@ declare module '@tanstack/react-router' {
 interface ConfigRouteChildren {
   ConfigLoginRoute: typeof ConfigLoginRoute
   ConfigSmtpRoute: typeof ConfigSmtpRoute
+  ConfigThirdPartyRoute: typeof ConfigThirdPartyRoute
   ConfigIndexRoute: typeof ConfigIndexRoute
 }
 
 const ConfigRouteChildren: ConfigRouteChildren = {
   ConfigLoginRoute: ConfigLoginRoute,
   ConfigSmtpRoute: ConfigSmtpRoute,
+  ConfigThirdPartyRoute: ConfigThirdPartyRoute,
   ConfigIndexRoute: ConfigIndexRoute,
 }
 
@@ -584,15 +705,20 @@ const TTeamSlugRouteWithChildren = TTeamSlugRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
+  R401Route: R401Route,
+  R500Route: R500Route,
   AiRoute: AiRoute,
   ComponentsRoute: ComponentsRoute,
   ConfigRoute: ConfigRouteWithChildren,
   FavoritesRoute: FavoritesRoute,
+  ForgotPasswordRoute: ForgotPasswordRoute,
   HelpRoute: HelpRoute,
   LoginRoute: LoginRoute,
   PermissionsRoute: PermissionsRoute,
+  PhoneLoginRoute: PhoneLoginRoute,
   ProfileRoute: ProfileRoute,
   RecentsRoute: RecentsRoute,
+  SmsLoginRoute: SmsLoginRoute,
   TeamsRoute: TeamsRoute,
   UsersRoute: UsersRoute,
   ViewsRoute: ViewsRoute,

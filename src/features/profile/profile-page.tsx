@@ -2,15 +2,17 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/components/ui/sonner'
 import {
+  Bell,
   Building2,
   KeyRound,
   LogIn,
+  Palette,
   ShieldCheck,
   UserRound,
 } from 'lucide-react'
 
 import { ActionButtons } from '@/components/action-bar'
-import { FormField, type FieldIssue } from '@/components/form-field'
+import { FormField } from '@/components/form-field'
 import { PageContainer } from '@/components/page-container'
 import { InlinePasswordForm, UsernameForm } from '@/components/org/account-dialogs'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -24,8 +26,13 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
-import { useFormTouch } from '@/hooks/use-form-touch'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useZodForm } from '@/components/form-schema'
+import { AppearanceTab } from '@/features/settings/appearance-tab'
+import { NotificationsTab } from '@/features/settings/notifications-tab'
+import { profileFormSchema, type ProfileFormValues } from '@/features/settings/settings-schemas'
 import { cn } from '@/lib/utils'
+import { formatDateTime } from '@/lib/i18n-format'
 import {
   TEAM_ROLE_LABEL_KEYS,
   USER_STATUS_LABEL_KEYS,
@@ -34,67 +41,75 @@ import {
 } from '@/stores/org-store'
 
 /**
- * 个人资料页 `/profile`（跨团队页面，无 slug）—— **左下角用户菜单的唯一账号入口**。
+ * 设置页 `/profile`（跨团队页面，无 slug）—— **左下角用户菜单的唯一账号入口**。
  *
- * ## 版面（v0.14.8 收尾）
+ * ## 版面（v0.15 起：三块 Tabs）
  *
- *  1. **身份横幅**：头像 + 显示名称 + 角色/状态徽标。只留「我是谁」这一句，
- *     username / email 不再重复 —— 它们在下面的表单里各占一行，重复一遍只会让
- *     读者在两处之间来回确认「哪个是权威值」。
- *  2. **Your details**：一张卡，四行表单（统一 `layout="field"` 节奏）——
- *     username（只读 + 「更改登录名」按钮）→ display name（可改）→ email（可改）→
- *     password（输入框 + 「Change password」按钮）。保存条作用于 display name / email。
- *  3. **团队归属**：只读徽标列表。
+ *  顶部 Tabs 三分：**资料 / 外观 / 通知**（用户要求：设置收成这三块）。
  *
- * 字段校验与 `/users`、`org-store` 同一套规则（姓名必填 / 邮箱格式 / 邮箱唯一）；
- * 登录名与口令的表单复用 `account-dialogs.tsx` 的 `UsernameForm` / `InlinePasswordForm`。
+ *  1. **资料**：保留原先的账号详情 ——
+ *     - 身份横幅（头像 + 显示名称 + 角色/状态徽标）；
+ *     - Your details（登录名只读 + 改登录名按钮；显示名称 / 邮箱可改；行内改密）；
+ *     - 团队归属。
+ *     显示名称 / 邮箱现在由 `useZodForm(profileFormSchema)` 驱动（zod 契约），
+ *     不再是每页手写的 `nameIssue / emailIssue` 三元表达式。
+ *  2. **外观**：只做**主题 + 密度**（用户明确要求，不做社交/简介样例字段）。
+ *     主题走 next-themes，密度走 `useDensity`（localStorage）。
+ *  3. **通知**：只做**开关**（productUpdates / securityAlerts / weeklyDigest）。
+ *
+ * ## 为何保留原资料的 DOM 钩子
+ *
+ * `scripts/check-account.mjs` 依赖 `[data-profile="display-name"]`、
+ * `[data-user-menu="username"]`、`[data-profile-action="edit-username"]` 等稳定锚点，
+ * 且断言页面只剩「Your details」+「Teams」两张卡 —— 资料 tab 因此**原样迁移**，
+ * 只把校验换成 zod。默认打开「资料」tab，保证这些锚点首屏即在。
  */
 
-/** 表单字段（决定 useFormTouch 的字段联合类型） */
-type ProfileField = 'name' | 'email'
-
-/** Your details 里可折叠的两项：登录名 / 口令（display name 与 email 是常驻输入框） */
+/** 资料表单里可折叠的两项：只在「资料」tab 内使用 */
 type EditableRow = 'username'
 
-export function ProfilePage() {
+/** 「资料」tab 内容 —— 从原 ProfilePage 迁移而来，校验改走 useZodForm */
+function ProfileTab() {
   const { t } = useTranslation()
   const users = useOrgStore((s) => s.users)
   const members = useOrgStore((s) => s.members)
   const teams = useOrgStore((s) => s.teams)
   const currentUserId = useOrgStore((s) => s.currentUserId)
   const updateUser = useOrgStore((s) => s.updateUser)
-  const form = useFormTouch<ProfileField>()
 
   /** 当前展开的是哪一行：null = 全部收起（默认） */
   const [editing, setEditing] = useState<EditableRow | null>(null)
 
   const currentUser = users.find((u) => u.id === currentUserId) ?? null
 
-  /**
-   * 表单草稿：始终跟随当前身份（用户菜单可切换身份，切换后表单要对齐到新用户）。
-   * 用渲染期派生（React 官方 "adjusting state when props change" 模式）替代 effect 内 setState：
-   * 行为等价但不触发级联渲染 —— 与 components/org/user-dialogs.tsx 同一写法。
-   */
-  const [draft, setDraft] = useState<{ id: number; name: string; email: string } | null>(null)
-  if (currentUser && (draft === null || draft.id !== currentUser.id)) {
-    setDraft({ id: currentUser.id, name: currentUser.name, email: currentUser.email })
+  const form = useZodForm<ProfileFormValues>(
+    profileFormSchema,
+    {
+      name: currentUser?.name ?? '',
+      email: currentUser?.email ?? '',
+    },
+    { t },
+  )
+
+  /** 切换身份后把表单对齐到新用户（渲染期派生，替代 effect setState） */
+  const [alignedUserId, setAlignedUserId] = useState<number | null>(null)
+  if (currentUser && alignedUserId !== currentUser.id) {
+    setAlignedUserId(currentUser.id)
+    form.setValues({ name: currentUser.name, email: currentUser.email })
   }
 
-  if (!currentUser || !draft) return null
+  if (!currentUser) return null
 
-  const name = draft.name.trim()
-  const email = draft.email.trim()
+  const name = form.values.name.trim()
+  const email = form.values.email.trim()
 
-  const nameIssue: FieldIssue | null =
-    name === '' ? { level: 'error', message: t('users.nameRequired') } : null
-  const emailIssue: FieldIssue | null =
-    email === '' || !email.includes('@')
-      ? { level: 'error', message: t('users.emailInvalid') }
-      : users.some(
-            (u) => u.id !== currentUser.id && u.email.toLowerCase() === email.toLowerCase(),
-          )
-        ? { level: 'error', message: t('users.emailTaken') }
-        : null
+  /**
+   * 邮箱唯一性属于**跨字段业务规则**（要查其它用户），不在 zod schema 里 ——
+   * schema 只管「格式合法」，这里补一条「与他人不重名」的额外 issue。
+   */
+  const emailTaken =
+    email !== '' &&
+    users.some((u) => u.id !== currentUser.id && u.email.toLowerCase() === email.toLowerCase())
 
   const dirty = name !== currentUser.name || email !== currentUser.email
   const myMemberships = userMemberships(members, currentUser.id)
@@ -103,13 +118,17 @@ export function ProfilePage() {
     : t('users.roleMember')
 
   const handleSave = () => {
-    form.submit()
-    if (nameIssue !== null || emailIssue !== null) {
+    // validate() 会「点了才全报」并把 submitted 置真
+    if (!form.validate()) {
+      toast.error(t('profile.fixErrors'))
+      return
+    }
+    if (emailTaken) {
       toast.error(t('profile.fixErrors'))
       return
     }
     updateUser(currentUser.id, { name, email })
-    form.reset()
+    form.setValues({ name, email })
     toast.success(t('profile.saved'))
   }
 
@@ -124,12 +143,15 @@ export function ProfilePage() {
   )
 
   const handleDiscard = () => {
-    setDraft({ id: currentUser.id, name: currentUser.name, email: currentUser.email })
-    form.reset()
+    form.setValues({ name: currentUser.name, email: currentUser.email })
   }
 
+  // 邮箱唯一性 issue（只在邮箱本身格式合法时才提示，避免格式错 + 占用错叠在一起）
+  const emailTakenIssue =
+    emailTaken ? { level: 'error' as const, message: t('users.emailTaken') } : null
+
   return (
-    <PageContainer>
+    <div className="flex flex-col gap-6">
       {/* ── 1. 身份横幅：一眼确认「这是不是我」 ───────────────────────── */}
       <Card>
         <CardContent className="flex items-center gap-4">
@@ -215,35 +237,35 @@ export function ProfilePage() {
 
           <Separator />
 
-          {/* (2) 显示名称：可改 */}
+          {/* (2) 显示名称：可改（zod 校验） */}
           <FormField
             id="profile-name"
             layout="field"
             label={t('profile.displayName')}
             hint={t('profile.displayNameHint')}
-            issue={form.shows('name') ? nameIssue : null}
+            issue={form.issue('name')}
           >
             <Input
-              value={draft.name}
-              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              value={form.values.name}
+              onChange={(e) => form.setValue('name', e.target.value)}
               onBlur={() => form.touch('name')}
               placeholder={t('profile.displayNamePlaceholder')}
               autoComplete="name"
             />
           </FormField>
 
-          {/* (3) 邮箱：可改 */}
+          {/* (3) 邮箱：可改（zod 校验 + 唯一性额外校验） */}
           <FormField
             id="profile-email"
             layout="field"
             label={t('profile.email')}
             hint={t('profile.emailHint')}
-            issue={form.shows('email') ? emailIssue : null}
+            issue={form.issue('email') ?? (form.shows('email') ? emailTakenIssue : null)}
           >
             <Input
               type="email"
-              value={draft.email}
-              onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+              value={form.values.email}
+              onChange={(e) => form.setValue('email', e.target.value)}
               onBlur={() => form.touch('email')}
               placeholder={t('profile.emailPlaceholder')}
               autoComplete="email"
@@ -252,7 +274,6 @@ export function ProfilePage() {
 
           {/* (4) 保存 / 放弃：作用于上面两个可编辑字段 */}
           <div className="flex flex-wrap items-center justify-between gap-2 pl-24 sm:pl-32">
-            {/* 未保存改动只在真的有改动时提示，避免页面一进来就挂着一条无意义的黄字 */}
             <span
               className={cn(
                 'text-xs',
@@ -283,11 +304,10 @@ export function ProfilePage() {
                 <KeyRound className="size-4" />
                 {t('profile.changePasswordTitle')}
               </span>
-              {/* 口令只报状态，不回显：时间戳或「未设置」—— 口令本身不进前端状态 */}
               <span className="text-muted-foreground text-xs" data-user-menu="password-state">
                 {currentUser.passwordUpdatedAt
                   ? t('profile.passwordUpdatedAt', {
-                      time: new Date(currentUser.passwordUpdatedAt).toLocaleString(),
+                      time: formatDateTime(currentUser.passwordUpdatedAt),
                     })
                   : t('profile.passwordNotSet')}
               </span>
@@ -334,6 +354,47 @@ export function ProfilePage() {
           )}
         </CardContent>
       </Card>
+    </div>
+  )
+}
+
+/**
+ * 设置页主体：三块 Tabs（资料 / 外观 / 通知）。
+ *
+ * 默认打开「资料」，因此 `check-account.mjs` 依赖的资料锚点首屏即在；
+ * Radix Tabs 默认不挂载未激活面板，所以外观/通知的文案不会污染资料 tab 的正文断言。
+ */
+export function ProfilePage() {
+  const { t } = useTranslation()
+
+  return (
+    <PageContainer>
+      <Tabs defaultValue="profile" data-settings-tabs="">
+        <TabsList className="w-full justify-start sm:w-fit">
+          <TabsTrigger value="profile">
+            <UserRound />
+            {t('settingsForm.tabProfile')}
+          </TabsTrigger>
+          <TabsTrigger value="appearance">
+            <Palette />
+            {t('settingsForm.tabAppearance')}
+          </TabsTrigger>
+          <TabsTrigger value="notifications">
+            <Bell />
+            {t('settingsForm.tabNotifications')}
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="profile" className="pt-2">
+          <ProfileTab />
+        </TabsContent>
+        <TabsContent value="appearance" className="pt-2">
+          <AppearanceTab />
+        </TabsContent>
+        <TabsContent value="notifications" className="pt-2">
+          <NotificationsTab />
+        </TabsContent>
+      </Tabs>
     </PageContainer>
   )
 }

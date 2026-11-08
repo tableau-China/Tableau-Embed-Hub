@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-import { seedDemoSession } from './lib/seed-session.mjs'
+import { resetStorage, seedDemoSession } from './lib/seed-session.mjs'
 
 const PORT = 4319
 const DEBUG_PORT = 9333
@@ -261,9 +261,10 @@ const CASES = [
     contains: ['SMTP server'],
   },
   {
-    name: '/config 重定向到 config/smtp',
+    // /config 落到第一个有权访问的配置页：当前顺序是 第三方登录 → SMTP → 登录页
+    name: '/config 重定向到 config/third-party',
     path: '/config',
-    expectPath: '/config/smtp',
+    expectPath: '/config/third-party',
   },
   {
     name: '侧边栏链接带当前团队 slug',
@@ -359,7 +360,7 @@ async function runCase(cdp, c) {
   // 落回同源页面并清空持久化（回到种子状态），避免用例间互相污染。
   // 注意：必须先导航到站点 —— about:blank 是 opaque origin，访问 localStorage 会抛 SecurityError。
   await navigate(cdp, '/t/acme_hq', { expectPath: '/t/acme_hq' })
-  await cdp.evaluate(`localStorage.clear()`)
+  await resetStorage(cdp)
   await navigate(cdp, '/t/acme_hq', { expectPath: '/t/acme_hq' })
   if (c.before) await c.before(cdp)
 

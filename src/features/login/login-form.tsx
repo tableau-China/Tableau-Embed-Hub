@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate, useSearch } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/components/ui/sonner'
 
@@ -9,7 +9,7 @@ import { useOrgStore } from '@/stores/org-store'
 import type { FieldIssue } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
 import { useFormTouch } from '@/hooks/use-form-touch'
-import { OAUTH_PROVIDERS, type LoginConfig } from '@/lib/login'
+import { DOMESTIC_PROVIDERS, INTERNATIONAL_PROVIDERS, type LoginConfig } from '@/lib/login'
 import { cn } from '@/lib/utils'
 
 import { OAUTH_ICONS } from './brand-icons'
@@ -68,7 +68,9 @@ export function LoginForm({
   const [captcha, setCaptcha] = useState('')
   const [failure, setFailure] = useState<AuthFailure | null>(null)
 
-  const enabledProviders = OAUTH_PROVIDERS.filter((meta) => config.providers[meta.id].enabled)
+  // 国际 / 国内两组都受同一套 providers 开关控制（config.providers[id].enabled），配置项也完全一致
+  const enabledProviders = INTERNATIONAL_PROVIDERS.filter((meta) => config.providers[meta.id].enabled)
+  const enabledDomestic = DOMESTIC_PROVIDERS.filter((meta) => config.providers[meta.id].enabled)
 
   const usernameIssue: FieldIssue | null =
     username.trim() === '' ? { level: 'error', message: t('login.usernameRequired') } : null
@@ -214,6 +216,7 @@ export function LoginForm({
                   type="button"
                   variant="outline"
                   data-login-provider={meta.id}
+                  data-login-provider-kind="international"
                   onClick={() => toast.info(t('login.providerNotWired', { provider: meta.name }))}
                   className={cn(
                     'border-login-line text-muted-foreground h-auto rounded-[2px] py-2.5',
@@ -223,7 +226,7 @@ export function LoginForm({
                   )}
                 >
                   <Icon className="size-3.5" />
-                  {meta.name}
+                  {meta.nameKey ? t(meta.nameKey) : meta.name}
                 </Button>
               )
             })}
@@ -234,6 +237,61 @@ export function LoginForm({
           {t('login.noProviders')}
         </p>
       )}
+
+      {/* 国内第三方入口（飞书 / 钉钉 / 企业微信）：展示型按钮，点击提示尚未接入。
+          国内入口与 GitHub/Google 同属 `data-login-provider`（总数 == OAUTH_PROVIDERS.length），
+          另用 `data-login-provider-kind="domestic"` 标记分组；配置项与开关完全一致。 */}
+      {enabledDomestic.length > 0 && (
+      <div className="mt-4 grid gap-3" data-domestic-providers>
+        <p className="text-muted-foreground flex items-center gap-2.5 font-mono text-[9.5px] tracking-[0.2em] uppercase">
+          <span aria-hidden="true" className="bg-login-line h-px flex-1" />
+          <span>{t('login.orDomestic')}</span>
+          <span aria-hidden="true" className="bg-login-line h-px flex-1" />
+        </p>
+        <div className="grid grid-cols-3 gap-2">
+          {enabledDomestic.map((meta) => {
+            const Icon = OAUTH_ICONS[meta.id]
+            return (
+              <Button
+                key={meta.id}
+                type="button"
+                variant="outline"
+                data-login-provider={meta.id}
+                data-login-provider-kind="domestic"
+                onClick={() => toast.info(t('login.providerNotWired', { provider: meta.nameKey ? t(meta.nameKey) : meta.name }))}
+                className={cn(
+                  'border-login-line text-muted-foreground h-auto rounded-[2px] px-1 py-2.5',
+                  'font-mono text-[10px] tracking-[0.06em]',
+                  'hover:border-login-accent hover:bg-login-accent/10 hover:text-login-accent',
+                  'dark:border-login-line dark:bg-transparent',
+                )}
+              >
+                <Icon className="size-3.5" />
+                {meta.nameKey ? t(meta.nameKey) : meta.name}
+              </Button>
+            )
+          })}
+        </div>
+      </div>
+      )}
+
+      {/* 国内账号流入口：手机号登录 / 忘记密码（登录前页面，独立顶层路由） */}
+      <div className="mt-5 flex items-center justify-between gap-3 font-mono text-[10px] tracking-[0.06em]">
+        <Link
+          to="/phone-login"
+          data-login-alt="phone"
+          className="text-muted-foreground hover:text-login-accent underline-offset-4 hover:underline"
+        >
+          {t('login.phoneSignIn')}
+        </Link>
+        <Link
+          to="/forgot-password"
+          data-login-alt="forgot"
+          className="text-muted-foreground hover:text-login-accent underline-offset-4 hover:underline"
+        >
+          {t('login.forgotPassword')}
+        </Link>
+      </div>
 
       <div className="mt-6 grid gap-2">
         <p className="text-muted-foreground text-center font-mono text-[10px] leading-relaxed tracking-[0.04em]">

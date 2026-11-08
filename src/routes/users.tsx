@@ -37,17 +37,17 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+  DataTable,
+  DataTableColumnHeader,
+  type AppColumnDef,
+  type DataTableProps,
+} from '@/components/data-table'
+import type { SortingState } from '@tanstack/react-table'
 import { TeamLogo } from '@/components/org/team-logo'
 import { ResetPasswordDialog } from '@/components/org/reset-password-dialog'
 import { UserFormDialog, UserTeamsDialog } from '@/components/org/user-dialogs'
-import { useListFilters } from '@/hooks/use-list-filters'
+import { useCan } from '@/hooks/use-permissions'
+import { looseTableSearch, useTableUrlState } from '@/hooks/use-table-url-state'
 import {
   TEAM_ROLE_LABEL_KEYS,
   USER_STATUSES,
@@ -59,6 +59,8 @@ import {
 } from '@/stores/org-store'
 
 export const Route = createFileRoute('/users')({
+  // 宽松解析：把 URL 里所有字符串原样收进 search，useTableUrlState 才能读到任意筛选键
+  validateSearch: looseTableSearch,
   component: UsersPage,
 })
 
@@ -66,24 +68,14 @@ function statusBadgeVariant(status: UserStatus) {
   return status === 'active' ? ('default' as const) : ('outline' as const)
 }
 
-/* ============================== 筛选 ============================== */
-
 /** 状态筛选：'all' = 不筛；其余取值与 `OrgUser.status` 同源（加了新状态这里自动多一项） */
 type StatusFilter = 'all' | UserStatus
 
-interface UserFilterValues extends Record<string, string> {
-  /** 登录名关键词（大小写不敏感的包含匹配） */
-  q: string
-  status: StatusFilter
-  /** 团队 id 的字符串形式；'all' = 不筛 */
-  team: string
-}
+/** 参与 URL 同步的业务筛选键（useTableUrlState 只认这些，避免误动其它 URL 参数） */
+const USER_FILTER_KEYS = ['q', 'status', 'team'] as const
 
-/**
- * 筛选默认值（**同时是「重置」的目标值**）—— 三条筛选的初始态与「未筛选」的定义都在这里，
- * 页面其余部分不再重复判断「空串算不算在筛」。
- */
-const USER_FILTER_DEFAULTS: UserFilterValues = { q: '', status: 'all', team: 'all' }
+/** 筛选默认值：三条筛选的初始态与「未筛选」的定义（与 URL 缺省对齐：缺省即为空） */
+const USER_FILTER_DEFAULTS = { q: '', status: 'all' as StatusFilter, team: 'all' } as const
 
 /**
  * 全局用户管理页：用户位于 Team 之上 ——
@@ -94,6 +86,9 @@ const USER_FILTER_DEFAULTS: UserFilterValues = { q: '', status: 'all', team: 'al
  * `users` / `addUser` / `updateUser` / `deleteUser` / `setUserPassword` 换成接口调用即可，
  * **本文件一行都不用改**（数据形状保持不变）—— 列与动作就是按真实账号表的字段定的：
  *   `username`（登录名，唯一且不可改）/ `name`（展示名）/ `email` / `status` / `isSystemAdmin`。
+ *
+ * 分页 / 排序 / 关键词 / 状态下拉 / 团队下拉**全部挂到 URL search params**
+ * （经 useTableUrlState）—— 列表状态可分享、可刷新恢复、可前进后退。
  */
 function UsersPage() {
   const { t } = useTranslation()
@@ -105,6 +100,11 @@ function UsersPage() {
   const freezeUser = useOrgStore((s) => s.freezeUser)
   const currentUser = users.find((u) => u.id === currentUserId)
   const isSuperAdmin = currentUser?.isSystemAdmin === true
+  // 按钮级权限：页面可见（page.users）≠ 允许操作。两条动作在 ACTION_CATALOG 登记，
+  // 默认只授给系统管理员；其它角色若要操作，需在 /permissions 单独勾选。
+  const can = useCan()
+  const canCreateUser = isSuperAdmin && can('action.users.create')
+  const canResetPassword = isSuperAdmin && can('action.users.resetPassword')
 
   const [formOpen, setFormOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<OrgUser | null>(null)
@@ -112,8 +112,11 @@ function UsersPage() {
   const [passwordUser, setPasswordUser] = useState<OrgUser | null>(null)
   const [deletingUser, setDeletingUser] = useState<OrgUser | null>(null)
 
-  const filters = useListFilters(USER_FILTER_DEFAULTS)
-  const { q, status: statusFilter, team: teamFilter } = filters.values
+  // 分页 / 排序 / 筛选 —— 状态源是 URL（可分享、刷新恢复）
+  const tableState = useTableUrlState({ filterKeys: USER_FILTER_KEYS })
+  const q = tableState.extraFilters.q ?? USER_FILTER_DEFAULTS.q
+  const statusFilter = (tableState.extraFilters.status ?? USER_FILTER_DEFAULTS.status) as StatusFilter
+  const teamFilter = tableState.extraFilters.team ?? USER_FILTER_DEFAULTS.team
 
   const membershipsOf = (userId: number) =>
     members
@@ -125,13 +128,9 @@ function UsersPage() {
 
   /**
    * 筛选口径（**唯一的一处**，别在渲染里再判一次）：
-   *   - 关键词：登录名包含匹配，大小写不敏感、去首尾空格（登录名本身就是大小写不敏感的账号口径）。
-   *     只搜 `username`：它是账号的主键口径，与展示名 `name` 刻意分开（见 org-rules.md）；
-   *     要连展示名/邮箱一起搜，只需在这一行加 `|| user.name` —— 控件不用动。
+   *   - 关键词：登录名包含匹配，大小写不敏感、去首尾空格。
    *   - 状态：精确匹配 `active` / `disabled`。
-   *   - 团队：**成员关系命中**（该用户属于这个团队，不区分岗位，也不看是不是默认团队）。
-   *
-   * 放在 `useMemo` 里：一次输入只过滤一遍，而不是每次渲染（含每个弹窗开关）都重算。
+   *   - 团队：**成员关系命中**（该用户属于这个团队，不区分岗位）。
    */
   const visibleUsers = useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -147,6 +146,37 @@ function UsersPage() {
     })
   }, [users, members, q, statusFilter, teamFilter])
 
+  /* ------------------------------ 排序 + 分页（客户端计算，URL 驱动） ------------------------------ */
+
+  const sorting: SortingState = tableState.sorting
+
+  /** 按当前排序列/方向排序（多列时逐列比较，与表头点击顺序一致） */
+  const sortedUsers = useMemo(() => {
+    if (sorting.length === 0) return visibleUsers
+    const sorted = [...visibleUsers]
+    sorted.sort((a, b) => {
+      for (const { id, desc } of sorting) {
+        let cmp = 0
+        if (id === 'name') cmp = a.name.localeCompare(b.name)
+        else if (id === 'username') cmp = a.username.localeCompare(b.username)
+        else if (id === 'email') cmp = a.email.localeCompare(b.email)
+        else if (id === 'status') cmp = a.status.localeCompare(b.status)
+        else if (id === 'role') cmp = Number(a.isSystemAdmin) - Number(b.isSystemAdmin)
+        if (cmp !== 0) return desc ? -cmp : cmp
+      }
+      return 0
+    })
+    return sorted
+  }, [visibleUsers, sorting])
+
+  const pageCount = Math.max(1, Math.ceil(sortedUsers.length / tableState.pagination.pageSize))
+  // URL 里的 page 可能越界（改筛选后）：钳到有效范围
+  const pageIndex = Math.min(tableState.pagination.pageIndex, pageCount - 1)
+  const pagedUsers = useMemo(() => {
+    const start = pageIndex * tableState.pagination.pageSize
+    return sortedUsers.slice(start, start + tableState.pagination.pageSize)
+  }, [sortedUsers, pageIndex, tableState.pagination.pageSize])
+
   /** 状态选项与徽章同源（`USER_STATUS_LABEL_KEYS`）—— 加了新状态这里自动出现 */
   const statusOptions = USER_STATUSES.map((value) => ({
     value,
@@ -160,12 +190,7 @@ function UsersPage() {
     icon: <TeamLogo logo={team.logo} className="size-3.5 text-muted-foreground" />,
   }))
 
-  /**
-   * 两道闸在这里只是不让用户白点一下弹窗；**真正的判据在服务端**
-   * （`UserRepository` / `UserApi` 会再判一次「至少保留一名管理员」与「不能删自己」）。
-   * 演示态没有服务端，所以这两条就是唯一的一道 —— 接后端后建议保留（省一次往返）。
-   */
-  /** 冻结 / 解冻用户：冻结后无法登录（store 里也拦一道，见 setCurrentUser） */
+  /** 冻结 / 解冻用户：冻结后无法登录（store 里也拦一道） */
   const handleToggleFreeze = (user: OrgUser) => {
     const frozen = user.status === 'active'
     if (!freezeUser(user.id, frozen)) {
@@ -203,8 +228,251 @@ function UsersPage() {
     setDeletingUser(null)
   }
 
-  // 表头列数：管理员多一个操作列（空态行的 colSpan 要跟着走，否则会串列）
-  const columnCount = isSuperAdmin ? 7 : 6
+  /* ------------------------------ 列定义 ------------------------------ */
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TanStack Table 官方签名惯例
+  const columns = useMemo<AppColumnDef<OrgUser, any>[]>(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TanStack Table 官方签名惯例
+    const cols: AppColumnDef<OrgUser, any>[] = [
+      {
+        id: 'name',
+        accessorKey: 'name',
+        enableSorting: true,
+        meta: { displayName: t('users.name') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('users.name')} />
+        ),
+        cell: ({ row }) => {
+          const user = row.original
+          return (
+            <div className="flex items-center gap-3">
+              <Avatar className="size-8">
+                <AvatarFallback>{user.initials}</AvatarFallback>
+              </Avatar>
+              <span className="font-medium">{user.name}</span>
+              {user.id === currentUserId && <Badge variant="outline">{t('users.you')}</Badge>}
+            </div>
+          )
+        },
+      },
+      {
+        id: 'username',
+        accessorKey: 'username',
+        enableSorting: true,
+        meta: { displayName: t('users.username') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('users.username')} />
+        ),
+        cell: ({ row }) => (
+          <span className="font-mono text-sm text-muted-foreground">{row.original.username}</span>
+        ),
+      },
+      {
+        id: 'email',
+        accessorKey: 'email',
+        enableSorting: true,
+        meta: { displayName: t('users.email') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('users.email')} />
+        ),
+        cell: ({ row }) => <span className="text-muted-foreground">{row.original.email}</span>,
+      },
+      {
+        id: 'status',
+        accessorKey: 'status',
+        enableSorting: true,
+        meta: { displayName: t('users.status') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('users.status')} />
+        ),
+        cell: ({ row }) => {
+          const user = row.original
+          return (
+            <Badge
+              variant={statusBadgeVariant(user.status)}
+              title={user.status === 'disabled' ? t('users.frozenHint') : undefined}
+            >
+              {t(USER_STATUS_LABEL_KEYS[user.status])}
+            </Badge>
+          )
+        },
+      },
+      {
+        id: 'role',
+        accessorFn: (u) => (u.isSystemAdmin ? 1 : 0),
+        enableSorting: true,
+        meta: { displayName: t('users.role') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('users.role')} />
+        ),
+        cell: ({ row }) =>
+          row.original.isSystemAdmin ? (
+            <Badge variant="default" className="gap-1">
+              <ShieldCheck className="size-3" />
+              {t('users.roleSuperAdmin')}
+            </Badge>
+          ) : (
+            <span className="text-sm text-muted-foreground">{t('users.roleMember')}</span>
+          ),
+      },
+      {
+        id: 'teams',
+        enableSorting: false,
+        meta: { displayName: t('users.teams') },
+        header: () => <span>{t('users.teams')}</span>,
+        cell: ({ row }) => {
+          const userTeams = membershipsOf(row.original.id)
+          return (
+            <div className="flex max-w-md flex-wrap gap-1">
+              {userTeams.length === 0 && (
+                <span className="text-sm text-muted-foreground">{t('users.noTeamsAssigned')}</span>
+              )}
+              {userTeams.map((row2) => (
+                <Badge
+                  key={row2.id}
+                  variant="secondary"
+                  className="max-w-full gap-1 font-normal"
+                >
+                  <TeamLogo logo={row2.team!.logo} className="size-3 shrink-0" />
+                  <span className="truncate">
+                    {t(TEAM_ROLE_LABEL_KEYS[row2.role])} · {row2.team!.name}
+                  </span>
+                  {row2.isDefault && (
+                    <Star className="size-3 shrink-0 fill-amber-400 text-amber-400" />
+                  )}
+                </Badge>
+              ))}
+            </div>
+          )
+        },
+      },
+    ]
+
+    if (isSuperAdmin) {
+      cols.push({
+        id: 'actions',
+        enableSorting: false,
+        enableHiding: false,
+        meta: { displayName: t('dataTable.actions'), tdClassName: 'w-40' },
+        header: () => <span className="sr-only">{t('dataTable.actions')}</span>,
+        cell: ({ row }) => {
+          const user = row.original
+          return (
+            <div className="flex items-center justify-end gap-0.5">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                aria-label={t('users.edit')}
+                title={t('users.edit')}
+                onClick={() => {
+                  setEditingUser(user)
+                  setFormOpen(true)
+                }}
+              >
+                <Pencil className="size-4" />
+              </Button>
+              {canResetPassword && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8"
+                  aria-label={t('users.resetPassword')}
+                  title={t('users.resetPassword')}
+                  onClick={() => setPasswordUser(user)}
+                >
+                  <KeyRound className="size-4" />
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="icon"
+                className={
+                  user.status === 'disabled'
+                    ? 'size-8 text-rose-600 hover:text-rose-700 dark:text-rose-400'
+                    : 'size-8 text-muted-foreground'
+                }
+                aria-label={user.status === 'disabled' ? t('users.unfreeze') : t('users.freeze')}
+                title={user.status === 'disabled' ? t('users.unfreeze') : t('users.freeze')}
+                onClick={() => handleToggleFreeze(user)}
+              >
+                {user.status === 'disabled' ? (
+                  <CircleCheck className="size-4" />
+                ) : (
+                  <Ban className="size-4" />
+                )}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                aria-label={t('users.manageTeams')}
+                title={t('users.manageTeams')}
+                onClick={() => setTeamsUser(user)}
+              >
+                <Users className="size-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8 text-muted-foreground hover:text-destructive"
+                aria-label={t('users.delete')}
+                title={t('users.delete')}
+                onClick={() => setDeletingUser(user)}
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            </div>
+          )
+        },
+      })
+    }
+
+    return cols
+    // membershipsOf 依赖 members/teams；currentUserId/isSuperAdmin 影响单元格与合作
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t, currentUserId, isSuperAdmin, members, teams])
+
+  /* ------------------------------ 空态 ------------------------------ */
+
+  /**
+   * 三种空态含义不同：
+   *   1. 一个用户都没有 —— 管理员说「还没有用户」，非管理员说「无权限」（真实系统 403）；
+   *   2. 有用户但被筛掉 —— 给出「重置筛选」的直接出口；
+   *   3. 其它情况交给 DataTable 的默认空态（理论上不会走到）。
+   */
+  const emptyMessage =
+    users.length === 0 ? (
+      <span className="text-muted-foreground">
+        {isSuperAdmin ? t('users.empty') : t('users.noPermission')}
+      </span>
+    ) : visibleUsers.length === 0 ? (
+      <div className="flex flex-col items-center gap-3 py-4 text-center">
+        <SearchX className="size-6 text-muted-foreground" />
+        <span className="text-sm text-muted-foreground">{t('users.noMatch')}</span>
+        <Button variant="outline" size="sm" onClick={tableState.reset} data-user-empty-reset="">
+          {t('filters.clearAll')}
+        </Button>
+      </div>
+    ) : undefined
+
+  const dataTableProps: DataTableProps<OrgUser> = {
+    columns,
+    data: pagedUsers,
+    // 服务端模式：分页/排序由页面（URL）控制
+    pageCount,
+    pagination: { pageIndex, pageSize: tableState.pagination.pageSize },
+    onPaginationChange: tableState.setPagination,
+    sorting,
+    onSortingChange: tableState.setSorting,
+    emptyMessage,
+    emptyRowAttributes: {
+      'data-user-empty': users.length === 0 ? 'none' : 'filtered',
+    },
+    getRowAttributes: (user) => ({ 'data-user-row': user.username }),
+    viewOptions: { storageKey: 'users-table' },
+    className: 'mt-1',
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -215,7 +483,7 @@ function UsersPage() {
               <CardTitle>{t('users.title')}</CardTitle>
               <CardDescription>{t('users.subtitle')}</CardDescription>
             </div>
-            {isSuperAdmin && (
+            {canCreateUser && (
               <Button
                 className="shrink-0"
                 onClick={() => {
@@ -236,252 +504,47 @@ function UsersPage() {
               <span>{t('users.readOnlyHint')}</span>
             </div>
           )}
-          {/*
-            筛选栏（公共件 components/filter-bar.tsx）：
-            「一个用户都没有」时不渲染 —— 没有数据可筛，摆一排控件只会让人以为坏了。
-            筛选生效时右侧自动出现「Showing X of Y」与「重置筛选」。
-          */}
-          {users.length > 0 && (
-            <FilterBar
-              className="mb-4"
-              activeCount={filters.activeCount}
-              onReset={filters.reset}
-              shown={visibleUsers.length}
-              total={users.length}
-            >
-              <FilterSearch
-                id="user-filter-search"
-                value={q}
-                onChange={(value) => filters.set('q', value)}
-                placeholder={t('users.searchPlaceholder')}
-              />
-              <FilterSelect
-                id="user-filter-status"
-                label={t('users.status')}
-                value={statusFilter}
-                onChange={(value) => filters.set('status', value as StatusFilter)}
-                options={statusOptions}
-              />
-              <FilterSelect
-                id="user-filter-team"
-                label={t('users.filterTeam')}
-                value={teamFilter}
-                onChange={(value) => filters.set('team', value)}
-                options={teamOptions}
-              />
-            </FilterBar>
-          )}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('users.name')}</TableHead>
-                <TableHead>{t('users.username')}</TableHead>
-                <TableHead>{t('users.email')}</TableHead>
-                <TableHead>{t('users.status')}</TableHead>
-                <TableHead>{t('users.role')}</TableHead>
-                <TableHead>{t('users.teams')}</TableHead>
-                {isSuperAdmin && <TableHead className="w-40" />}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {users.length === 0 && (
-                <TableRow data-user-empty="none">
-                  <TableCell
-                    colSpan={columnCount}
-                    className="py-8 text-center text-muted-foreground"
-                  >
-                    {/*
-                      两种空态含义不同，不能都写成「No users yet」：
-                      非系统管理员看不到账号列表（真实系统里接口会回 403），
-                      说「还没有用户」会让人以为库里真的没人。
-                    */}
-                    {isSuperAdmin ? t('users.empty') : t('users.noPermission')}
-                  </TableCell>
-                </TableRow>
-              )}
-              {/*
-                第三种空态：**有账号，只是被筛掉了**。必须与「还没有用户」区分开，
-                否则用户会以为数据没了 —— 所以这里给出「重置筛选」的直接出口。
-              */}
-              {users.length > 0 && visibleUsers.length === 0 && (
-                <TableRow data-user-empty="filtered">
-                  <TableCell colSpan={columnCount} className="py-8">
-                    <div className="flex flex-col items-center gap-3 text-center">
-                      <SearchX className="size-6 text-muted-foreground" />
-                      <span className="text-sm text-muted-foreground">
-                        {t('users.noMatch')}
-                      </span>
-                      <Button variant="outline" size="sm" onClick={filters.reset} data-user-empty-reset="">
-                        {t('filters.clearAll')}
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              )}
-              {visibleUsers.map((user) => {
-                const userTeams = membershipsOf(user.id)
-                return (
-                  <TableRow key={user.id} data-user-row={user.username}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="size-8">
-                          <AvatarFallback>{user.initials}</AvatarFallback>
-                        </Avatar>
-                        <span className="font-medium">{user.name}</span>
-                        {user.id === currentUserId && (
-                          <Badge variant="outline">{t('users.you')}</Badge>
-                        )}
-                      </div>
-                    </TableCell>
-                    {/* 登录名：账号的主键口径，与展示名分开显示（等宽字体，便于对照日志） */}
-                    <TableCell className="font-mono text-sm text-muted-foreground">
-                      {user.username}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {user.email}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={statusBadgeVariant(user.status)}
-                        title={
-                          user.status === 'disabled'
-                            ? t('users.frozenHint')
-                            : undefined
-                        }
-                      >
-                        {t(USER_STATUS_LABEL_KEYS[user.status])}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      {user.isSystemAdmin ? (
-                        <Badge variant="default" className="gap-1">
-                          <ShieldCheck className="size-3" />
-                          {t('users.roleSuperAdmin')}
-                        </Badge>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">
-                          {t('users.roleMember')}
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex max-w-md flex-wrap gap-1">
-                        {userTeams.length === 0 && (
-                          <span className="text-sm text-muted-foreground">
-                            {t('users.noTeamsAssigned')}
-                          </span>
-                        )}
-                        {userTeams.map((row) => (
-                          <Badge
-                            key={row.id}
-                            variant="secondary"
-                            className="max-w-full gap-1 font-normal"
-                          >
-                            <TeamLogo logo={row.team!.logo} className="size-3 shrink-0" />
-                            <span className="truncate">
-                              {t(TEAM_ROLE_LABEL_KEYS[row.role])} · {row.team!.name}
-                            </span>
-                            {row.isDefault && (
-                              <Star className="size-3 shrink-0 fill-amber-400 text-amber-400" />
-                            )}
-                          </Badge>
-                        ))}
-                      </div>
-                    </TableCell>
-                    {isSuperAdmin && (
-                      <TableCell>
-                        <div className="flex items-center justify-end gap-0.5">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-8"
-                            aria-label={t('users.edit')}
-                            title={t('users.edit')}
-                            onClick={() => {
-                              setEditingUser(user)
-                              setFormOpen(true)
-                            }}
-                          >
-                            <Pencil className="size-4" />
-                          </Button>
-                          {/*
-                            重置口令是**独立入口**，不塞进编辑表单：
-                            两者语义不同 —— 改资料不需要旧口令、也不该顺带改口令；
-                            而管理员重置口令是「这个人进不来了，给他换一把钥匙」。
-                          */}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-8"
-                            aria-label={t('users.resetPassword')}
-                            title={t('users.resetPassword')}
-                            onClick={() => setPasswordUser(user)}
-                          >
-                            <KeyRound className="size-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className={
-                              user.status === 'disabled'
-                                ? 'size-8 text-rose-600 hover:text-rose-700 dark:text-rose-400'
-                                : 'size-8 text-muted-foreground'
-                            }
-                            aria-label={
-                              user.status === 'disabled'
-                                ? t('users.unfreeze')
-                                : t('users.freeze')
-                            }
-                            title={
-                              user.status === 'disabled'
-                                ? t('users.unfreeze')
-                                : t('users.freeze')
-                            }
-                            onClick={() => handleToggleFreeze(user)}
-                          >
-                            {user.status === 'disabled' ? (
-                              <CircleCheck className="size-4" />
-                            ) : (
-                              <Ban className="size-4" />
-                            )}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-8"
-                            aria-label={t('users.manageTeams')}
-                            title={t('users.manageTeams')}
-                            onClick={() => setTeamsUser(user)}
-                          >
-                            <Users className="size-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-8 text-muted-foreground hover:text-destructive"
-                            aria-label={t('users.delete')}
-                            title={t('users.delete')}
-                            onClick={() => setDeletingUser(user)}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    )}
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
+          <DataTable
+            {...dataTableProps}
+            toolbar={
+              // 「一个用户都没有」时不渲染筛选 —— 没有数据可筛
+              users.length > 0 ? (
+                <FilterBar
+                  className="w-full"
+                  activeCount={tableState.activeFilterCount}
+                  onReset={tableState.reset}
+                  shown={visibleUsers.length}
+                  total={users.length}
+                >
+                  <FilterSearch
+                    id="user-filter-search"
+                    value={q}
+                    onChange={(value) => tableState.setExtraFilter('q', value)}
+                    placeholder={t('users.searchPlaceholder')}
+                  />
+                  <FilterSelect
+                    id="user-filter-status"
+                    label={t('users.status')}
+                    value={statusFilter}
+                    onChange={(value) => tableState.setExtraFilter('status', value)}
+                    options={statusOptions}
+                  />
+                  <FilterSelect
+                    id="user-filter-team"
+                    label={t('users.filterTeam')}
+                    value={teamFilter}
+                    onChange={(value) => tableState.setExtraFilter('team', value)}
+                    options={teamOptions}
+                  />
+                </FilterBar>
+              ) : undefined
+            }
+          />
         </CardContent>
       </Card>
 
       {/* 新建 / 编辑用户 */}
-      <UserFormDialog
-        user={editingUser ?? undefined}
-        open={formOpen}
-        onOpenChange={setFormOpen}
-      />
+      <UserFormDialog user={editingUser ?? undefined} open={formOpen} onOpenChange={setFormOpen} />
       {/* 重置口令（管理员操作，不需要旧口令） */}
       {passwordUser && (
         <ResetPasswordDialog
@@ -514,9 +577,7 @@ function UsersPage() {
           <DialogHeader>
             <DialogTitle>{t('users.deleteTitle')}</DialogTitle>
             <DialogDescription>
-              {t('users.deleteConfirm', {
-                name: deletingUser?.name ?? '',
-              })}
+              {t('users.deleteConfirm', { name: deletingUser?.name ?? '' })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

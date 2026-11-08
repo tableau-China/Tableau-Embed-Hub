@@ -1,6 +1,7 @@
 import { createRootRoute, Outlet, redirect, useRouterState } from '@tanstack/react-router'
 
 import { AppSidebar } from '@/components/app-sidebar'
+import { CommandPalette } from '@/components/command-palette'
 import { RouteErrorFallback } from '@/components/error-boundary'
 import { Header } from '@/components/header'
 import { GlobalRouteGate } from '@/components/route-guard'
@@ -23,10 +24,21 @@ declare module '@tanstack/react-router' {
   }
 }
 
+/** 登录前页面：裸布局，未登录也放行（与各路由 staticData.layout='bare' 对应） */
+const BARE_PRE_AUTH_PATHS = new Set([
+  '/login',
+  '/phone-login',
+  '/sms-login',
+  '/forgot-password',
+  // 错误页：401 恰发生在「没有有效会话」时；500 不保证 shell 本身是好的
+  '/401',
+  '/500',
+])
+
 export const Route = createRootRoute({
   beforeLoad: ({ location }) => {
-    // 登录页是裸布局，必须在没有会话时也能打开。其余路径都要先有本标签页的会话。
-    if (location.pathname === '/login') return
+    // 登录前页面是裸布局，必须在没有会话时也能打开。其余路径都要先有本标签页的会话。
+    if (BARE_PRE_AUTH_PATHS.has(location.pathname)) return
     if (readSessionUserId() != null) return
     const next = `${location.pathname}${location.searchStr}`
     throw redirect({
@@ -77,6 +89,7 @@ function RootComponent() {
           </GlobalRouteGate>
         </main>
       </SidebarInset>
+      <CommandPalette />
     </SidebarProvider>
   )
 }

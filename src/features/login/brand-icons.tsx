@@ -55,4 +55,52 @@ export function GoogleMark({ className }: BrandIconProps) {
 export const OAUTH_ICONS: Record<OAuthProviderId, ComponentType<BrandIconProps>> = {
   github: GitHubMark,
   google: GoogleMark,
+  // 国内三家（函数声明会提升，可在此引用下方定义）
+  feishu: FeishuMark,
+  dingtalk: DingTalkMark,
+  wecom: WeComMark,
+}
+
+/**
+ * 国内 provider 的品牌标识（内联简版 SVG，取各自固定品牌色）。
+ *
+ * 都是「简版几何标」而非逐像素复刻官方标：目标是登录按钮上**一眼能区分**，
+ * 不追求品牌手册级别的还原（若要严格合规，替换为官方素材即可，形状接口不变）。
+ */
+
+/** 飞书（Lark）：天蓝底 + 白色折角 */
+export function FeishuMark({ className }: BrandIconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <rect width="24" height="24" rx="5" fill="#00D6B9" />
+      <path d="M6 9.2c2.6 0 4.7 1 6 2.6-1.1 1.9-3 3.1-5.2 3.1H6V9.2Z" fill="#fff" />
+      <path d="M18 7.4h-4.6c1.1 1 1.9 2.2 2.2 3.6H18V7.4Z" fill="#fff" opacity=".9" />
+    </svg>
+  )
+}
+
+/** 钉钉（DingTalk）：蓝底 + 白色「钉」形 */
+export function DingTalkMark({ className }: BrandIconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <rect width="24" height="24" rx="5" fill="#1E7CF5" />
+      <path
+        d="M17.3 6.6c-.1-.5-.6-.7-1-.5-2.6 1-5 1.8-6.7 2.3-.4.1-.6.4-.5.8l.4 1.5-2 1c-.6.3-.4 1.1.2 1.1h2.4l-1 3.9 3.2-3.4h2.2c.5 0 .8-.5.7-1l-.5-1.4 2.4-.9c.5-.2.6-.7.3-1l-1-1.2c-.1-.1-.1-.2-.1-.2Z"
+        fill="#fff"
+      />
+    </svg>
+  )
+}
+
+/** 企业微信（WeCom）：绿底 + 白色双对话气泡 */
+export function WeComMark({ className }: BrandIconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <rect width="24" height="24" rx="5" fill="#07C160" />
+      <circle cx="10" cy="10.5" r="4.2" fill="#fff" />
+      <circle cx="15.2" cy="13.6" r="3" fill="#fff" opacity=".85" />
+      <circle cx="8.6" cy="10.2" r=".8" fill="#07C160" />
+      <circle cx="11.6" cy="10.2" r=".8" fill="#07C160" />
+    </svg>
+  )
 }

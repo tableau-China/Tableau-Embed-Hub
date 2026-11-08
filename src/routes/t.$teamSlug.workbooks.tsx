@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatDate } from '@/lib/i18n-format'
 import {
   AlertCircle,
   BookOpen,
@@ -122,7 +123,7 @@ function WorkbookCard({ workbook }: { workbook: TableauWorkbook }) {
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               {workbook.updatedAt && (
-                <span>更新: {new Date(workbook.updatedAt).toLocaleDateString()}</span>
+                <span>{formatDate(workbook.updatedAt)}</span>
               )}
               {dashboards && dashboards.length > 0 && (
                 <Badge variant="outline" className="text-xs font-normal">
@@ -137,7 +138,7 @@ function WorkbookCard({ workbook }: { workbook: TableauWorkbook }) {
 
       <CardContent className="px-4 pb-1 pt-0">
         {/* Dashboard 缩略图网格 */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(180px,1fr))]">
           {visibleDashboards.map((d) => (
             <ThumbnailCard
               key={d.id}

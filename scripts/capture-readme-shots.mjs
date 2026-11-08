@@ -19,6 +19,8 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
+import { seedDemoSession } from './lib/seed-session.mjs'
+
 const PORT = 4336
 const DEBUG_PORT = 9349
 const BASE = `http://127.0.0.1:${PORT}`
@@ -226,6 +228,30 @@ async function main() {
     deviceScaleFactor: VIEWPORT.deviceScaleFactor,
     mobile: false,
   })
+
+  // 种演示会话：v0.14.9 起 __root.tsx 有登录门禁，没有会话时 /users、/permissions、/t/* 全会被
+  // 重定向到 /login —— 不种会话会「截出来全是登录页」，且 ready 判据（tbody tr）直接超时。
+  await seedDemoSession(cdp, BASE)
+  // 截图语言固定为产品默认（zh-CN）：README 的中英两版共用同一批图，图必须与「默认界面」一致，
+  // 不能跟着机器/浏览器的语言漂移。
+  await cdp.evaluate(
+    `sessionStorage.setItem('tableau-embed-hub:session', '1'); localStorage.setItem('language', 'zh-CN')`,
+  )
+  // 种几条「最近访问 / 收藏」：首页与列表页的图要能体现这两个区块，而不是只截到空态。
+  // 数据形状与 src/features/tableau/lib/view-store.ts 的 ViewRef 一致，key 按团队分区（team-1 = acme_hq）。
+  await cdp.evaluate(`(() => {
+    const now = Date.now()
+    const mk = (i) => ({
+      workbook: 'Superstore ' + ((i % 2) + 1),
+      view: ['Overview', 'Profit', 'Customers'][i % 3] + ' ' + (i + 1),
+      workbookId: 'wb-' + ((i % 2) + 1),
+      viewId: 'view-' + (i + 1),
+      accessedAt: new Date(now - i * 3600000).toISOString(),
+    })
+    const list = Array.from({ length: 8 }, (_, i) => mk(i))
+    localStorage.setItem('tableau-embed-hub:recents:team-1', JSON.stringify(list))
+    localStorage.setItem('tableau-embed-hub:favorites:team-1', JSON.stringify(list.slice(0, 6)))
+  })()`)
 
   const failed = []
   for (const shot of SHOTS) {

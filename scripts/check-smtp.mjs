@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-import { seedDemoSession } from './lib/seed-session.mjs'
+import { resetStorage, seedDemoSession } from './lib/seed-session.mjs'
 
 import {
   DEFAULT_SMTP_CONFIG,
@@ -594,7 +594,7 @@ async function runCase(cdp, c) {
   const caseFailures = []
   // 每个用例从干净状态开始：清空持久化后重新加载
   await navigate(cdp, '/config/smtp')
-  await cdp.evaluate(`localStorage.clear()`)
+  await resetStorage(cdp)
   await navigate(cdp, '/config/smtp')
   try {
     if (c.before) await c.before(cdp)

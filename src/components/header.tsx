@@ -1,10 +1,13 @@
 import { useRouterState } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
+import { Search as SearchIcon } from 'lucide-react'
 
 import { LanguageToggle } from '@/components/language-toggle'
 import { ModeToggle } from '@/components/mode-toggle'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { Separator } from '@/components/ui/separator'
+import { Button } from '@/components/ui/button'
+import { isMacPlatform, useCommandPaletteStore } from '@/hooks/use-command-palette'
 import { TEAM_PATH_SEGMENT } from '@/lib/team-context'
 
 /** 一级路由段 → 标题 i18n key（表头直接显示当前页面标题，不再用面包屑） */
@@ -47,6 +50,7 @@ const SEGMENT_SUBTITLE_KEYS: Record<string, string> = {
 export function Header() {
   const { t } = useTranslation()
   const { pathname } = useRouterState().location
+  const openCommandPalette = useCommandPaletteStore((s) => s.setOpen)
   // 团队作用域路径形如 /t/{slug}/workbooks：跳过 't' 与 slug 两段后取**余下全部段**
   // （'tableau/users' 这类两级页面需要整段作键；一级页面与团队首页的结果不变）。
   // 跨团队页面（/users、/teams、/permissions、/profile、/config/smtp 无 slug）仍只取第一段，
@@ -66,6 +70,18 @@ export function Header() {
         <span className="truncate text-muted-foreground text-sm">· {t(subtitleKey)}</span>
       )}
       <div className="ml-auto flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className="text-muted-foreground"
+          onClick={() => openCommandPalette(true)}
+        >
+          <SearchIcon className="size-4" />
+          <span className="hidden md:inline">{t('command.trigger')}</span>
+          <kbd className="pointer-events-none hidden select-none rounded border bg-muted px-1.5 font-mono text-[10px] md:inline">
+            {isMacPlatform() ? '⌘K' : 'Ctrl K'}
+          </kbd>
+        </Button>
         <LanguageToggle />
         <ModeToggle />
       </div>
