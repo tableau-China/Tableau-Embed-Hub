@@ -101,7 +101,7 @@ export function UserFormDialog({ user, open, onOpenChange }: UserFormDialogProps
   /** 新建时的登录名校验结果（编辑态登录名不可改，无需校验） */
   const usernameProblem = editing ? null : usernameIssue(username, users)
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const trimmedUsername = username.trim()
     const trimmedName = name.trim()
     const trimmedEmail = email.trim()
@@ -131,14 +131,18 @@ export function UserFormDialog({ user, open, onOpenChange }: UserFormDialogProps
           }
         }
       }
-      updateUser(user.id, {
-        name: trimmedName,
-        email: trimmedEmail,
-        isSystemAdmin,
-        status,
-      })
-      toast.success(t('users.updated'))
-      onOpenChange(false)
+      try {
+        await updateUser(user.id, {
+          name: trimmedName,
+          email: trimmedEmail,
+          isSystemAdmin,
+          status,
+        })
+        toast.success(t('users.updated'))
+        onOpenChange(false)
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : t('listState.error'))
+      }
       return
     }
     // 下面三道都只是前端先拦一道、省一次往返；真实系统里**服务端必须再判一次** ——
@@ -162,10 +166,11 @@ export function UserFormDialog({ user, open, onOpenChange }: UserFormDialogProps
     try {
       // 归属不变量：新用户默认加入**当前团队**（岗位 viewer）。
       // 一个团队都没有时 store 返回 null —— 这时不能创建用户，否则会多出一个无家可归的账号。
-      const created = addUser({
+      const created = await addUser({
         username: trimmedUsername,
         name: trimmedName,
         email: trimmedEmail,
+        password,
         isSystemAdmin,
         status,
         teamId: activeTeamId ?? undefined,
@@ -332,16 +337,20 @@ export function UserTeamsDialog({
     [teams, rows],
   )
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     const teamId = Number(newTeamId)
     if (!Number.isInteger(teamId)) {
       toast.error(t('teams.selectTeamRequired'))
       return
     }
-    addMember(teamId, user.id, newRole)
-    toast.success(t('teams.memberAdded'))
-    setNewTeamId('')
-    setNewRole('viewer')
+    try {
+      await addMember(teamId, user.id, newRole)
+      toast.success(t('teams.memberAdded'))
+      setNewTeamId('')
+      setNewRole('viewer')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('listState.error'))
+    }
   }
 
   return (
@@ -410,11 +419,15 @@ export function UserTeamsDialog({
                   <>
                     <Select
                       value={row.role}
-                      onValueChange={(role) => {
-                        updateMember(team.id, user.id, {
-                          role: role as TeamRole,
-                        })
-                        toast.success(t('teams.memberUpdated'))
+                      onValueChange={async (role) => {
+                        try {
+                          await updateMember(team.id, user.id, {
+                            role: role as TeamRole,
+                          })
+                          toast.success(t('teams.memberUpdated'))
+                        } catch (error) {
+                          toast.error(error instanceof Error ? error.message : t('listState.error'))
+                        }
                       }}
                     >
                       <SelectTrigger
@@ -446,9 +459,13 @@ export function UserTeamsDialog({
                           : t('teams.setDefaultTeam')
                       }
                       disabled={isDefault}
-                      onClick={() => {
-                        updateMember(team.id, user.id, { isDefault: true })
-                        toast.success(t('teams.memberUpdated'))
+                      onClick={async () => {
+                        try {
+                          await updateMember(team.id, user.id, { isDefault: true })
+                          toast.success(t('teams.memberUpdated'))
+                        } catch (error) {
+                          toast.error(error instanceof Error ? error.message : t('listState.error'))
+                        }
                       }}
                     >
                       <Star
@@ -471,12 +488,17 @@ export function UserTeamsDialog({
                           : t('users.removeTeam')
                       }
                       disabled={rows.length <= 1}
-                      onClick={() => {
-                        if (!removeMember(team.id, user.id)) {
-                          toast.error(t('users.lastTeamBlocked'))
-                          return
+                      onClick={async () => {
+                        try {
+                          const removed = await removeMember(team.id, user.id)
+                          if (!removed) {
+                            toast.error(t('users.lastTeamBlocked'))
+                            return
+                          }
+                          toast.success(t('users.removedFromTeam', { team: team.name }))
+                        } catch (error) {
+                          toast.error(error instanceof Error ? error.message : t('listState.error'))
                         }
-                        toast.success(t('users.removedFromTeam', { team: team.name }))
                       }}
                     >
                       <Trash2 className="size-4" />

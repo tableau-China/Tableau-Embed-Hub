@@ -55,15 +55,16 @@ export function UserMenu() {
     ? t('users.roleSuperAdmin')
     : t('users.roleMember')
 
-  const handleSwitch = (userId: number) => {
-    // 冻结（status: disabled）的账号无法登录 —— store 会拒绝，这里给出原因提示
-    if (!setCurrentUser(userId)) {
+  const handleSwitch = async (userId: number) => {
+    // 冻结（status: disabled）的账号无法登录 —— 服务端会拒绝，这里给出原因提示
+    if (!(await setCurrentUser(userId))) {
       const frozenName = users.find((u) => u.id === userId)?.name ?? ''
       toast.error(t('users.frozenCannotLogin', { name: frozenName }))
       return
     }
-    const nextMemberships = userMemberships(members, userId)
-    const switchedName = users.find((u) => u.id === userId)?.name ?? ''
+    const nextState = useOrgStore.getState()
+    const nextMemberships = userMemberships(nextState.members, userId)
+    const switchedName = nextState.users.find((u) => u.id === userId)?.name ?? ''
 
     if (nextMemberships.length === 0) {
       toast.warning(t('users.noTeamsWarning'))
@@ -195,8 +196,8 @@ export function UserMenu() {
             <DropdownMenuItem
               data-user-menu="sign-out"
               className="gap-2 p-2"
-              onClick={() => {
-                endSession()
+              onClick={async () => {
+                await endSession()
                 void navigate({ to: '/login', search: { redirect: undefined }, replace: true })
               }}
             >

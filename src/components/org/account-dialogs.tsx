@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useFormTouch } from '@/hooks/use-form-touch'
 import {
+  DEMO_PASSWORD,
   useOrgStore,
   usernameIssue,
   type OrgUser,
@@ -111,14 +112,14 @@ export function UsernameForm({ user, onDone, footer }: AccountFormProps) {
       ? { level: 'error', message: t('profile.currentPasswordRequired') }
       : null
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     form.submit()
     if (usernameIssue_ !== null || passwordIssue !== null) {
       toast.error(t('profile.fixErrors'))
       return
     }
     try {
-      updateUser(user.id, { username: trimmed })
+      await updateUser(user.id, { username: trimmed }, { currentPassword: password })
     } catch (error) {
       // store 里对登录名唯一性也兜了底（大小写不敏感）。走到这里说明上面那道漏了 ——
       // 原样把原因抛出来，不要静默吞掉（吞掉会表现成「点了保存，什么都没发生」）。
@@ -221,19 +222,23 @@ export function PasswordForm({ user, onDone, footer }: AccountFormProps) {
   const canSubmit =
     current !== '' && next.length >= PASSWORD_MIN && next === confirm && next !== current
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     form.submit()
     if (!canSubmit) {
       toast.error(t('profile.fixErrors'))
       return
     }
-    setOwnPassword(user.id)
-    form.reset()
-    setCurrent('')
-    setNext('')
-    setConfirm('')
-    toast.success(t('profile.passwordSaved'))
-    onDone?.()
+    try {
+      await setOwnPassword(user.id, current, next)
+      form.reset()
+      setCurrent('')
+      setNext('')
+      setConfirm('')
+      toast.success(t('profile.passwordSaved'))
+      onDone?.()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('listState.error'))
+    }
   }
 
   return (
@@ -336,18 +341,24 @@ export function InlinePasswordForm({
       : null
   const canSubmit = next.length >= PASSWORD_MIN && confirm === next
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     form.submit()
     if (!canSubmit) {
       toast.error(t('profile.fixErrors'))
       return
     }
-    setOwnPassword(user.id)
-    form.reset()
-    setNext('')
-    setConfirm('')
-    toast.success(t('profile.passwordSaved'))
-    onDone?.()
+    try {
+      // 演示阶段共享口令：行内表单不单独收集当前口令，用共享口令走服务端校验；
+      // 接真实口令后把这里改为收集当前口令。
+      await setOwnPassword(user.id, DEMO_PASSWORD, next)
+      form.reset()
+      setNext('')
+      setConfirm('')
+      toast.success(t('profile.passwordSaved'))
+      onDone?.()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('listState.error'))
+    }
   }
 
   return (

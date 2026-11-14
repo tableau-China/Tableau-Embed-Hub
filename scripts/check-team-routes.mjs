@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-import { resetStorage, seedDemoSession } from './lib/seed-session.mjs'
+import { loginAs, resetStorage, seedDemoSession } from './lib/seed-session.mjs'
 
 const PORT = 4319
 const DEBUG_PORT = 9333
@@ -361,6 +361,8 @@ async function runCase(cdp, c) {
   // 注意：必须先导航到站点 —— about:blank 是 opaque origin，访问 localStorage 会抛 SecurityError。
   await navigate(cdp, '/t/acme_hq', { expectPath: '/t/acme_hq' })
   await resetStorage(cdp)
+  // v0.16 身份在后端 Cookie：只清 localStorage 会停留在上一用例切换到的用户/团队
+  await loginAs(cdp)
   await navigate(cdp, '/t/acme_hq', { expectPath: '/t/acme_hq' })
   if (c.before) await c.before(cdp)
 

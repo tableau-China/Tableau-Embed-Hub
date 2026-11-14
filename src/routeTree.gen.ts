@@ -35,8 +35,10 @@ import { Route as ConfigSmtpRouteImport } from './routes/config.smtp'
 import { Route as ConfigThirdPartyRouteImport } from './routes/config.third-party'
 import { Route as TTeamSlugRouteImport } from './routes/t.$teamSlug'
 import { Route as TTeamSlugIndexRouteImport } from './routes/t.$teamSlug.index'
+import { Route as TTeamSlugCandlesRouteImport } from './routes/t.$teamSlug.candles'
 import { Route as TTeamSlugFavoritesRouteImport } from './routes/t.$teamSlug.favorites'
 import { Route as TTeamSlugRecentsRouteImport } from './routes/t.$teamSlug.recents'
+import { Route as TTeamSlugStockRouteImport } from './routes/t.$teamSlug.stock'
 import { Route as TTeamSlugViewsRouteImport } from './routes/t.$teamSlug.views'
 import { Route as TTeamSlugWorkbooksRouteImport } from './routes/t.$teamSlug.workbooks'
 import { Route as TTeamSlugTableauSchedulesRouteImport } from './routes/t.$teamSlug.tableau.schedules'
@@ -172,6 +174,11 @@ const TTeamSlugIndexRoute = TTeamSlugIndexRouteImport.update({
   path: '/',
   getParentRoute: () => TTeamSlugRoute,
 } as any)
+const TTeamSlugCandlesRoute = TTeamSlugCandlesRouteImport.update({
+  id: '/candles',
+  path: '/candles',
+  getParentRoute: () => TTeamSlugRoute,
+} as any)
 const TTeamSlugFavoritesRoute = TTeamSlugFavoritesRouteImport.update({
   id: '/favorites',
   path: '/favorites',
@@ -180,6 +187,11 @@ const TTeamSlugFavoritesRoute = TTeamSlugFavoritesRouteImport.update({
 const TTeamSlugRecentsRoute = TTeamSlugRecentsRouteImport.update({
   id: '/recents',
   path: '/recents',
+  getParentRoute: () => TTeamSlugRoute,
+} as any)
+const TTeamSlugStockRoute = TTeamSlugStockRouteImport.update({
+  id: '/stock',
+  path: '/stock',
   getParentRoute: () => TTeamSlugRoute,
 } as any)
 const TTeamSlugViewsRoute = TTeamSlugViewsRouteImport.update({
@@ -230,8 +242,10 @@ export interface FileRoutesByFullPath {
   '/config/third-party': typeof ConfigThirdPartyRoute
   '/t/$teamSlug': typeof TTeamSlugRouteWithChildren
   '/config/': typeof ConfigIndexRoute
+  '/t/$teamSlug/candles': typeof TTeamSlugCandlesRoute
   '/t/$teamSlug/favorites': typeof TTeamSlugFavoritesRoute
   '/t/$teamSlug/recents': typeof TTeamSlugRecentsRoute
+  '/t/$teamSlug/stock': typeof TTeamSlugStockRoute
   '/t/$teamSlug/views': typeof TTeamSlugViewsRoute
   '/t/$teamSlug/workbooks': typeof TTeamSlugWorkbooksRoute
   '/t/$teamSlug/': typeof TTeamSlugIndexRoute
@@ -262,8 +276,10 @@ export interface FileRoutesByTo {
   '/config/smtp': typeof ConfigSmtpRoute
   '/config/third-party': typeof ConfigThirdPartyRoute
   '/config': typeof ConfigIndexRoute
+  '/t/$teamSlug/candles': typeof TTeamSlugCandlesRoute
   '/t/$teamSlug/favorites': typeof TTeamSlugFavoritesRoute
   '/t/$teamSlug/recents': typeof TTeamSlugRecentsRoute
+  '/t/$teamSlug/stock': typeof TTeamSlugStockRoute
   '/t/$teamSlug/views': typeof TTeamSlugViewsRoute
   '/t/$teamSlug/workbooks': typeof TTeamSlugWorkbooksRoute
   '/t/$teamSlug': typeof TTeamSlugIndexRoute
@@ -297,8 +313,10 @@ export interface FileRoutesById {
   '/config/third-party': typeof ConfigThirdPartyRoute
   '/t/$teamSlug': typeof TTeamSlugRouteWithChildren
   '/config/': typeof ConfigIndexRoute
+  '/t/$teamSlug/candles': typeof TTeamSlugCandlesRoute
   '/t/$teamSlug/favorites': typeof TTeamSlugFavoritesRoute
   '/t/$teamSlug/recents': typeof TTeamSlugRecentsRoute
+  '/t/$teamSlug/stock': typeof TTeamSlugStockRoute
   '/t/$teamSlug/views': typeof TTeamSlugViewsRoute
   '/t/$teamSlug/workbooks': typeof TTeamSlugWorkbooksRoute
   '/t/$teamSlug/': typeof TTeamSlugIndexRoute
@@ -333,8 +351,10 @@ export interface FileRouteTypes {
     | '/config/third-party'
     | '/t/$teamSlug'
     | '/config/'
+    | '/t/$teamSlug/candles'
     | '/t/$teamSlug/favorites'
     | '/t/$teamSlug/recents'
+    | '/t/$teamSlug/stock'
     | '/t/$teamSlug/views'
     | '/t/$teamSlug/workbooks'
     | '/t/$teamSlug/'
@@ -365,8 +385,10 @@ export interface FileRouteTypes {
     | '/config/smtp'
     | '/config/third-party'
     | '/config'
+    | '/t/$teamSlug/candles'
     | '/t/$teamSlug/favorites'
     | '/t/$teamSlug/recents'
+    | '/t/$teamSlug/stock'
     | '/t/$teamSlug/views'
     | '/t/$teamSlug/workbooks'
     | '/t/$teamSlug'
@@ -399,8 +421,10 @@ export interface FileRouteTypes {
     | '/config/third-party'
     | '/t/$teamSlug'
     | '/config/'
+    | '/t/$teamSlug/candles'
     | '/t/$teamSlug/favorites'
     | '/t/$teamSlug/recents'
+    | '/t/$teamSlug/stock'
     | '/t/$teamSlug/views'
     | '/t/$teamSlug/workbooks'
     | '/t/$teamSlug/'
@@ -616,6 +640,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TTeamSlugIndexRouteImport
       parentRoute: typeof TTeamSlugRoute
     }
+    '/t/$teamSlug/candles': {
+      id: '/t/$teamSlug/candles'
+      path: '/candles'
+      fullPath: '/t/$teamSlug/candles'
+      preLoaderRoute: typeof TTeamSlugCandlesRouteImport
+      parentRoute: typeof TTeamSlugRoute
+    }
     '/t/$teamSlug/favorites': {
       id: '/t/$teamSlug/favorites'
       path: '/favorites'
@@ -628,6 +659,13 @@ declare module '@tanstack/react-router' {
       path: '/recents'
       fullPath: '/t/$teamSlug/recents'
       preLoaderRoute: typeof TTeamSlugRecentsRouteImport
+      parentRoute: typeof TTeamSlugRoute
+    }
+    '/t/$teamSlug/stock': {
+      id: '/t/$teamSlug/stock'
+      path: '/stock'
+      fullPath: '/t/$teamSlug/stock'
+      preLoaderRoute: typeof TTeamSlugStockRouteImport
       parentRoute: typeof TTeamSlugRoute
     }
     '/t/$teamSlug/views': {
@@ -679,8 +717,10 @@ const ConfigRouteWithChildren =
   ConfigRoute._addFileChildren(ConfigRouteChildren)
 
 interface TTeamSlugRouteChildren {
+  TTeamSlugCandlesRoute: typeof TTeamSlugCandlesRoute
   TTeamSlugFavoritesRoute: typeof TTeamSlugFavoritesRoute
   TTeamSlugRecentsRoute: typeof TTeamSlugRecentsRoute
+  TTeamSlugStockRoute: typeof TTeamSlugStockRoute
   TTeamSlugViewsRoute: typeof TTeamSlugViewsRoute
   TTeamSlugWorkbooksRoute: typeof TTeamSlugWorkbooksRoute
   TTeamSlugIndexRoute: typeof TTeamSlugIndexRoute
@@ -689,8 +729,10 @@ interface TTeamSlugRouteChildren {
 }
 
 const TTeamSlugRouteChildren: TTeamSlugRouteChildren = {
+  TTeamSlugCandlesRoute: TTeamSlugCandlesRoute,
   TTeamSlugFavoritesRoute: TTeamSlugFavoritesRoute,
   TTeamSlugRecentsRoute: TTeamSlugRecentsRoute,
+  TTeamSlugStockRoute: TTeamSlugStockRoute,
   TTeamSlugViewsRoute: TTeamSlugViewsRoute,
   TTeamSlugWorkbooksRoute: TTeamSlugWorkbooksRoute,
   TTeamSlugIndexRoute: TTeamSlugIndexRoute,

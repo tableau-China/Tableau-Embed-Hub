@@ -11,6 +11,23 @@ export default defineConfig(({ mode }) => {
   // 与运行时读同一份 .env。Tableau 反代的缺省值在 features/tableau/dev-proxy.ts。
   const env = loadEnv(mode, process.cwd(), 'VITE_')
 
+  /**
+   * 同源反代：开发（server）与预览（preview）共用同一套。
+   *
+   * - `/api` → 身份后端（server/）。必须同源，HttpOnly Cookie 才能正常下发与回传；
+   * - Tableau REST 不支持 CORS，开发时同样走反代。
+   *
+   * ⚠️ preview 也必须有：`check:*.mjs` 用 `vite preview` 跑真实构建产物，
+   * 少了这段，登录与所有依赖登录的页面用例会集体失败（表现成「页面是空的」）。
+   */
+  const proxy = {
+    '/api': {
+      target: process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:3001',
+      changeOrigin: false,
+    },
+    ...tableauDevProxy(env),
+  }
+
   return {
     plugins: [
       // autoCodeSplitting：路由级代码分割（**路由文件不用改**）——
@@ -39,8 +56,11 @@ export default defineConfig(({ mode }) => {
       // （默认只监听 localhost 的 IPv6 ::1 时，127.0.0.1 直连会不通）。
       host: '127.0.0.1',
       port: 5174,
-      // Tableau REST 不支持 CORS，开发时走同源反代。去掉该功能时删除这一行。
-      proxy: tableauDevProxy(env),
+      proxy,
+    },
+    preview: {
+      host: '127.0.0.1',
+      proxy,
     },
   }
 })

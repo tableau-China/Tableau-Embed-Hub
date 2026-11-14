@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-import { resetStorage, seedDemoSession } from './lib/seed-session.mjs'
+import { loginAs, resetStorage, seedDemoSession } from './lib/seed-session.mjs'
 
 import {
   ACTION_CATALOG,
@@ -857,9 +857,11 @@ const results = []
 async function runCase(cdp, c) {
   const failures = []
 
-  // 回到种子状态：清空持久化（含权限矩阵与身份）
+  // 回到种子状态：清空前端持久化（含权限矩阵）**并**把后端会话重新登成 admin
+  // —— v0.16 身份在后端 Cookie 里，只清 localStorage 会停留在上一个用例切换到的用户。
   await navigate(cdp, '/t/acme_hq', { expectPath: '/t/acme_hq' })
   await resetStorage(cdp)
+  await loginAs(cdp)
   await navigate(cdp, '/t/acme_hq', { expectPath: '/t/acme_hq' })
 
   try {

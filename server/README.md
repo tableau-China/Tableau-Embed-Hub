@@ -1,0 +1,77 @@
+# 身份后端（Fastify + PostgreSQL）
+
+用户、团队、成员关系与登录会话的服务端实现，对应前端 `tableau-embed-hub`。
+完整设计与取舍见 [docs/backend-identity-plan.md](../docs/backend-identity-plan.md)。
+
+## 本地运行
+
+```bash
+# 1) 建库（只需一次）
+createdb -h 127.0.0.1 -U apple jst_dw
+
+# 2) 迁移 + 演示数据
+pnpm db:migrate
+pnpm db:seed
+
+# 3) 启动 API（默认 127.0.0.1:3001）
+pnpm dev:api
+```
+
+前端另开一个终端：
+
+```bash
+pnpm dev   # http://127.0.0.1:5174
+```
+
+Vite 会把 `/api` 代理到 `http://127.0.0.1:3001`，Cookie 同源下发，不需要 CORS。
+
+## 默认配置
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `HOST` | `127.0.0.1` | 只监听本机环回 |
+| `PORT` | `3001` | API 端口 |
+| `DATABASE_URL` | `postgres://apple@127.0.0.1:5432/jst_dw` | 本机 Postgres.app |
+| `DEMO_PASSWORD` | `password` | 演示阶段共享登录口令 |
+| `NODE_ENV` | 未设置 | 生产设为 `production` 时 Cookie 带 `Secure` |
+
+复制 `.env.example` 为 `.env` 可覆盖；不建 `.env` 时以上默认值即可跑通。
+
+## 数据表（`core` schema）
+
+- `core.users`：全局用户；用户名大小写不敏感唯一
+- `core.teams`：团队；slug 唯一且不可改
+- `core.team_members`：成员关系 + 岗位 + 默认团队（每人最多一条默认）
+- `core.sessions`：HttpOnly Cookie 对应的服务端会话（库里只存 token 的 SHA-256）
+- `core.schema_migrations`：迁移记录
+
+迁移文件在 `db/migrations/`，演示数据在 `db/seed.sql`（幂等）。
+
+## API
+
+| 方法 | 路径 | 权限 |
+|---|---|---|
+| POST | `/api/auth/login` | 公开（共享演示口令） |
+| POST | `/api/auth/logout` | 公开 |
+| GET | `/api/auth/me` | 登录 |
+| GET | `/api/org` | 登录 |
+| POST | `/api/users` | 系统管理员 |
+| PATCH | `/api/users/:id` | 系统管理员；本人可改资料/登录名 |
+| POST | `/api/users/:id/status` | 系统管理员 |
+| DELETE | `/api/users/:id` | 系统管理员 |
+| POST | `/api/users/:id/password` | 系统管理员（当前只写时间戳） |
+| POST | `/api/me/password` | 本人（校验共享口令） |
+| POST | `/api/teams` | 系统管理员 |
+| PATCH | `/api/teams/:id` | 系统管理员 / 该团队 team-admin |
+| POST | `/api/teams/:id/status` | 系统管理员 |
+| DELETE | `/api/teams/:id` | 系统管理员 |
+| POST | `/api/teams/:id/members` | 系统管理员 / 该团队 team-admin |
+| PATCH | `/api/teams/:id/members/:userId` | 系统管理员 / 该团队 team-admin |
+| DELETE | `/api/teams/:id/members/:userId` | 系统管理员 / 该团队 team-admin |
+
+## 边界（当前阶段）
+
+- **口令仍是共享的 `password`**：服务端校验它，但不存密码哈希；`password_hash` 列留空，接真实口令时启用。
+- **只监听 127.0.0.1**：本地自用。对外访问前必须补 HTTPS、CSRF、速率限制与真实口令。
+- **权限矩阵仍在 localStorage**：服务端按固定角色（系统管理员 / 团队管理员）鉴权；`/permissions` 勾选暂不影响后端。
+- **演示身份切换**：左下角用户菜单会用共享口令重新登录目标账号；接真实口令后应删除该入口。

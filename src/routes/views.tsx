@@ -1,7 +1,7 @@
 // Tableau feature route. Remove this file together with src/features/tableau — steps are in src/features/registry.ts.
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
-import { activeTeamSlug } from '@/lib/team-context'
+import { activeTeamSlug, ensureOrgLoaded } from '@/lib/team-context'
 
 /**
  * 旧路径兼容桩：/views?workbook=&view= → /t/{slug}/views?workbook=&view=
@@ -14,7 +14,8 @@ export const Route = createFileRoute('/views')({
     workbook: typeof search.workbook === 'string' ? search.workbook : undefined,
     view: typeof search.view === 'string' ? search.view : undefined,
   }),
-  beforeLoad: ({ search }) => {
+  beforeLoad: async ({ search }) => {
+    await ensureOrgLoaded()
     const teamSlug = activeTeamSlug()
     if (!teamSlug) throw redirect({ to: '/teams', replace: true })
     throw redirect({

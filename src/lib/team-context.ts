@@ -109,6 +109,33 @@ export function userDefaultTeam(
  * 优先取 URL 中已存在且合法的 slug；否则回退 activeTeamId 对应的团队，
  * 再退到列表首个团队。返回 null 表示当前用户尚无任何团队。
  */
+/**
+ * 确保组织数据已就绪（供 `beforeLoad` 里的重定向桩使用）。
+ *
+ * v0.16 起 teams/users 由后端异步拉取：`/`、旧路径桩这类 `beforeLoad` 重定向
+ * 若在数据到达之前执行，`activeTeamSlug()` 会读到空 `teams`，于是误判「用户没有团队」
+ * 而跳去 `/teams`（或拼不出 slug）。这里先等一次加载完成再判定。
+ *
+ * store 的 `bootstrap()` 对 loading/authed 有守卫，重复调用不会重复请求；
+ * 但守卫是「立即返回」而不是「等待同一个 Promise」，所以这里轮询 `loadStatus`。
+ * 超时即放行 —— 宁可走兜底页，也不要把导航卡死。
+ */
+export async function ensureOrgLoaded(timeoutMs = 10_000): Promise<void> {
+  const isSettled = () => {
+    const s = useOrgStore.getState()
+    return s.loadStatus === 'ready' || s.authStatus === 'guest' || s.authStatus === 'error'
+  }
+  if (isSettled()) return
+
+  void useOrgStore.getState().bootstrap()
+
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (isSettled()) return
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+}
+
 export function activeTeamSlug(): string | null {
   const { teams, activeTeamId } = useOrgStore.getState()
   if (teams.length === 0) return null

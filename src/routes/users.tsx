@@ -191,9 +191,9 @@ function UsersPage() {
   }))
 
   /** 冻结 / 解冻用户：冻结后无法登录（store 里也拦一道） */
-  const handleToggleFreeze = (user: OrgUser) => {
+  const handleToggleFreeze = async (user: OrgUser) => {
     const frozen = user.status === 'active'
-    if (!freezeUser(user.id, frozen)) {
+    if (!(await freezeUser(user.id, frozen))) {
       toast.error(
         user.id === currentUserId
           ? t('users.cannotFreezeSelf')
@@ -208,7 +208,7 @@ function UsersPage() {
     )
   }
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deletingUser) return
     if (deletingUser.id === currentUserId) {
       toast.error(t('users.cannotDeleteSelf'))
@@ -223,9 +223,14 @@ function UsersPage() {
         return
       }
     }
-    deleteUser(deletingUser.id)
-    toast.success(t('users.deleted', { name: deletingUser.name }))
-    setDeletingUser(null)
+    try {
+      await deleteUser(deletingUser.id)
+      toast.success(t('users.deleted', { name: deletingUser.name }))
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('listState.error'))
+    } finally {
+      setDeletingUser(null)
+    }
   }
 
   /* ------------------------------ 列定义 ------------------------------ */

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import {
   Blocks,
   Building2,
+  CandlestickChart,
+  ChartLine,
   CircleHelp,
   Fingerprint,
   KeyRound,
@@ -90,6 +92,8 @@ const GLOBAL_NAV = ROUTE_CATALOG.filter(
 const ICONS: Record<RouteKey, LucideIcon> = {
   'page.dashboard': LayoutDashboard,
   ...FEATURE_NAV_ICONS,
+  'page.stock': ChartLine,
+  'page.candles': CandlestickChart,
   'page.ai': Sparkles,
   'page.users': Users,
   'page.teams': Building2,

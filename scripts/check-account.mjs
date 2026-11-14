@@ -279,6 +279,17 @@ async function clickDialogConfirm(page) {
   await delay(400)
 }
 
+/**
+ * 读后端组织快照：**v0.16 起用户数据的唯一来源**。
+ * localStorage 里不再保存 org（`load()` 会主动清掉旧 key），
+ * 因此「落库」类断言必须问后端，不能再看 localStorage。
+ */
+async function readOrgViaApi(page) {
+  return page.evaluate(
+    `fetch('/api/org', { credentials: 'same-origin' }).then((r) => r.json()).catch(() => null)`,
+  )
+}
+
 /** 读 localStorage 里的 org 快照（用于断言口令没有落盘） */
 async function readPersistedOrg(page) {
   return page.evaluate(`(() => {
@@ -497,8 +508,10 @@ const CASES = [
       const sidebar = await page.evaluate(`document.querySelector('[data-slot="sidebar-footer"]')?.innerText ?? ''`)
       if (!sidebar.includes('Admin Renamed')) failures.push('侧边栏左下角未同步新的显示名称')
 
-      const persisted = (await readPersistedOrg(page)) ?? ''
-      if (!persisted.includes('"name":"Admin Renamed"')) failures.push('新显示名称未写入 localStorage')
+      const org = await readOrgViaApi(page)
+      if (!org?.users?.some((u) => u.id === 1 && u.name === 'Admin Renamed')) {
+        failures.push('新显示名称未写入后端')
+      }
       return failures
     },
   },
@@ -513,8 +526,10 @@ const CASES = [
       // 故意不填当前口令
       await clickProfileSave(page)
 
-      const raw = (await readPersistedOrg(page)) ?? ''
-      if (raw.includes('admin.renamed')) failures.push('校验未通过却已写入新登录名')
+      const org = await readOrgViaApi(page)
+      if (org?.users?.some((u) => u.username === 'admin.renamed')) {
+        failures.push('校验未通过却已写入新登录名')
+      }
       return failures
     },
   },
@@ -531,8 +546,8 @@ const CASES = [
 
       const stillOpen = await page.evaluate(`!!document.querySelector('#account-username')`)
       if (!stillOpen) failures.push('登录名被占用时表单应保持展开（并提示原因）')
-      const persisted = (await readPersistedOrg(page)) ?? ''
-      if (persisted.includes('"username":"alice.chen"') && !persisted.includes('admin@example.com')) {
+      const org = await readOrgViaApi(page)
+      if (org?.users?.some((u) => u.id === 1 && u.username === 'alice.chen')) {
         failures.push('占用他人登录名却被写入')
       }
       return failures
@@ -546,7 +561,9 @@ const CASES = [
       const failures = []
       await expandSection(page, SEL.editUsername, '修改登录名入口')
       await fillInput(page, SEL.usernameInput, 'admin.root')
-      await fillInput(page, SEL.currentPasswordForUsername, 'whatever-old')
+      // 后端会真的校验 currentPassword（演示脚本里是共享口令 password）；
+      // 用错口令会 403，用例就变成「什么都没发生」
+      await fillInput(page, SEL.currentPasswordForUsername, 'password')
       await clickProfileSave(page)
 
       const collapsed = await waitFor('表单收起', async () => {
@@ -558,8 +575,10 @@ const CASES = [
       const shown = await page.evaluate(`document.querySelector('[data-user-menu="username"]')?.value?.trim() || null`)
       if (shown !== 'admin.root') failures.push(`详情应显示新登录名 admin.root，实际：${shown}`)
 
-      const persisted = (await readPersistedOrg(page)) ?? ''
-      if (!persisted.includes('"username":"admin.root"')) failures.push('新登录名未写入 localStorage')
+      const org = await readOrgViaApi(page)
+      if (!org?.users?.some((u) => u.id === 1 && u.username === 'admin.root')) {
+        failures.push('新登录名未写入后端')
+      }
       return failures
     },
   },
@@ -569,11 +588,14 @@ const CASES = [
     expectPath: '/profile',
     custom: async (page) => {
       const failures = []
+      const before = await readOrgViaApi(page)
       await fillInput(page, SEL.nextPasswordInput, 'newpassword1')
       await fillInput(page, SEL.confirmPasswordInput, 'newpassword2')
       await clickPasswordSubmit(page)
-      const persisted = (await readPersistedOrg(page)) ?? ''
-      if (persisted.includes('passwordUpdatedAt')) failures.push('两次口令不一致却写入了 passwordUpdatedAt')
+      const after = await readOrgViaApi(page)
+      if (before?.me?.passwordUpdatedAt !== after?.me?.passwordUpdatedAt) {
+        failures.push('两次口令不一致却更新了 passwordUpdatedAt')
+      }
       return failures
     },
   },
@@ -583,6 +605,7 @@ const CASES = [
     expectPath: '/profile',
     custom: async (page) => {
       const failures = []
+      const before = await readOrgViaApi(page)
       await fillInput(page, SEL.nextPasswordInput, 'newpassword1')
       await fillInput(page, SEL.confirmPasswordInput, 'newpassword1')
       await clickPasswordSubmit(page)
@@ -598,7 +621,12 @@ const CASES = [
           failures.push(`localStorage 里出现了口令文本 ${forbidden}（口令不进前端状态）`)
         }
       }
-      if (!persisted.includes('passwordUpdatedAt')) failures.push('passwordUpdatedAt 时间戳未写入')
+      const after = await readOrgViaApi(page)
+      if (!after?.me?.passwordUpdatedAt) {
+        failures.push('passwordUpdatedAt 未写入后端')
+      } else if (after.me.passwordUpdatedAt === before?.me?.passwordUpdatedAt) {
+        failures.push('改了口令但 passwordUpdatedAt 没有更新')
+      }
 
       const state = await page.evaluate(`document.querySelector('[data-user-menu="password-state"]')?.textContent?.trim() ?? null`)
       if (!state || /not set/i.test(state)) failures.push(`口令状态应刷新为时间，实际：${state}`)
@@ -615,6 +643,21 @@ async function runCase(cdp, c) {
   // 第一次导航不校验路径 —— 种子态可能被 localStorage 重定向过，路径断言交给下面那次。
   await navigate(cdp, '/t/acme_hq')
   await resetStorage(cdp)
+
+  // 登录名是账号主键，且现在存在后端：上一个用例可能已改成 admin.root，
+  // 不重置回来，后续用例（以及下一次重新登录）就会找不到 admin 账号。
+  await cdp.evaluate(`(async () => {
+    const me = await fetch('/api/org', { credentials: 'same-origin' }).then((r) => r.json()).then((d) => d.me).catch(() => null)
+    if (!me || me.username === 'admin') return 'noop'
+    const res = await fetch('/api/users/1', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', currentPassword: 'password' }),
+      credentials: 'same-origin',
+    })
+    return res.status
+  })()`)
+
   await navigate(cdp, '/t/acme_hq', '/t/acme_hq')
 
   try {

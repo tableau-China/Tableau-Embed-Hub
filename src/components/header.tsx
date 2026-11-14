@@ -24,6 +24,8 @@ const SEGMENT_TITLE_KEYS: Record<string, string> = {
   recents: 'nav.recents',
   workbooks: 'nav.workbooks',
   views: 'nav.views',
+  stock: 'nav.stock',
+  candles: 'nav.candles',
   // 团队作用域下的两级路径（/t/{slug}/tableau/users）用 "父/子" 作键，见下方 segment 计算
   'tableau/users': 'nav.tableauUsers',
   'tableau/schedules': 'nav.tableauSchedules',

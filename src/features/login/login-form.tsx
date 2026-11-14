@@ -3,8 +3,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/components/ui/sonner'
 
-import { authenticate, type AuthFailure } from '@/lib/auth'
-import { useOrgStore } from '@/stores/org-store'
+import { useOrgStore, type AuthFailure } from '@/stores/org-store'
 
 import type { FieldIssue } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
@@ -35,11 +34,11 @@ import { PaperField } from './paper-field'
  *
  * ## 模板会话（见 docs/login-setup.md）
  *
- * - 提交用 `authenticate()` 对目录里的登录名和演示口令做校验，成功后写入本标签页会话并跳转；
+ * - 提交调 `POST /api/auth/login`（服务端校验演示口令并下发 HttpOnly 会话 Cookie），成功后拉组织快照并跳转；
  * - 验证码**只是占位**：不生成、不校验（服务端校验才是唯一有意义的做法）；
  * - 第三方登录**只做入口**：按配置里的启用状态显示，点击提示尚未接入（不拼接 OAuth 跳转链接）。
  *
- * 接后端时要改的是 `src/lib/auth.ts`，以及本文件的验证码区 / 第三方按钮。
+ * 接真实口令时要改的是服务端登录逻辑，以及本文件的验证码区 / 第三方按钮。
  */
 const FAILURE_MESSAGE: Record<AuthFailure, string> = {
   unknown: 'login.unknownUser',
@@ -77,23 +76,21 @@ export function LoginForm({
   const passwordIssue: FieldIssue | null =
     password === '' ? { level: 'error', message: t('login.passwordRequired') } : null
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     form.submit()
     if (usernameIssue || passwordIssue) return
-    const result = authenticate(useOrgStore.getState().users, username, password)
+
+    const result = await useOrgStore.getState().login(username.trim(), password)
     if (!result.ok) {
       setFailure(result.reason)
       return
     }
-    const users = useOrgStore.getState().users
-    const accepted = useOrgStore.getState().setCurrentUser(result.userId)
-    if (!accepted) {
-      setFailure('frozen')
-      return
-    }
+
     setFailure(null)
-    const name = users.find((u) => u.id === result.userId)?.name ?? username.trim()
+    const state = useOrgStore.getState()
+    const name =
+      state.users.find((user) => user.id === state.currentUserId)?.name ?? username.trim()
     toast.success(t('login.signedIn', { name }))
     void navigate({ href: redirect ?? '/' })
   }

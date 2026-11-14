@@ -1,12 +1,16 @@
-import { createRootRoute, Outlet, redirect, useRouterState } from '@tanstack/react-router'
+import { createRootRoute, Outlet, useLocation, useRouterState } from '@tanstack/react-router'
+import { useEffect } from 'react'
+import { Loader2, RefreshCw, ServerOff } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 import { AppSidebar } from '@/components/app-sidebar'
 import { CommandPalette } from '@/components/command-palette'
 import { RouteErrorFallback } from '@/components/error-boundary'
 import { Header } from '@/components/header'
 import { GlobalRouteGate } from '@/components/route-guard'
+import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
-import { readSessionUserId } from '@/lib/session'
+import { useOrgStore } from '@/stores/org-store'
 
 /**
  * 路由级版面开关：某条路由要**跳出 App shell** 时，在自己的路由选项里声明
@@ -24,29 +28,7 @@ declare module '@tanstack/react-router' {
   }
 }
 
-/** 登录前页面：裸布局，未登录也放行（与各路由 staticData.layout='bare' 对应） */
-const BARE_PRE_AUTH_PATHS = new Set([
-  '/login',
-  '/phone-login',
-  '/sms-login',
-  '/forgot-password',
-  // 错误页：401 恰发生在「没有有效会话」时；500 不保证 shell 本身是好的
-  '/401',
-  '/500',
-])
-
 export const Route = createRootRoute({
-  beforeLoad: ({ location }) => {
-    // 登录前页面是裸布局，必须在没有会话时也能打开。其余路径都要先有本标签页的会话。
-    if (BARE_PRE_AUTH_PATHS.has(location.pathname)) return
-    if (readSessionUserId() != null) return
-    const next = `${location.pathname}${location.searchStr}`
-    throw redirect({
-      to: '/login',
-      search: { redirect: next.startsWith('/login') ? undefined : next },
-      replace: true,
-    })
-  },
   component: RootComponent,
   /** 根布局渲染异常兜底：展示带 errorId 的错误页而不是白屏（外层还有 AppErrorBoundary） */
   errorComponent: RouteErrorFallback,
@@ -56,6 +38,13 @@ function RootComponent() {
   const bare = useRouterState({
     select: (s) => s.matches.some((m) => m.staticData?.layout === 'bare'),
   })
+  const authStatus = useOrgStore((s) => s.authStatus)
+  const bootstrap = useOrgStore((s) => s.bootstrap)
+
+  // 启动时只拉一次会话；StrictMode 的二次 effect 由 store 内部的 loading 守卫吸收
+  useEffect(() => {
+    void bootstrap()
+  }, [bootstrap])
 
   if (bare) {
     return (
@@ -63,6 +52,18 @@ function RootComponent() {
         <Outlet />
       </div>
     )
+  }
+
+  if (authStatus === 'unknown' || authStatus === 'loading') {
+    return <AuthLoadingScreen />
+  }
+
+  if (authStatus === 'guest') {
+    return <RedirectToLogin />
+  }
+
+  if (authStatus === 'error') {
+    return <AuthErrorScreen />
   }
 
   return (
@@ -91,5 +92,57 @@ function RootComponent() {
       </SidebarInset>
       <CommandPalette />
     </SidebarProvider>
+  )
+}
+
+
+/** 会话检查期间的整页加载态（不渲染 shell，避免先闪一下空侧边栏）。 */
+function AuthLoadingScreen() {
+  const { t } = useTranslation()
+  return (
+    <div className="flex min-h-svh flex-col items-center justify-center gap-3 bg-background">
+      <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      <p className="text-sm text-muted-foreground">{t('listState.loading')}</p>
+    </div>
+  )
+}
+
+/** 未登录：记住当前地址，跳到登录页。 */
+function RedirectToLogin() {
+  const location = useLocation()
+
+  useEffect(() => {
+    const next = `${location.pathname}${location.searchStr}`
+    const redirect = next.startsWith('/login') ? '' : next
+    // 用 location.replace 而不是 router.navigate：未登录时强制一次整页跳转，
+    // 确保 redirect 查询参数一定进入登录页（HMR / 路由初始匹配期间也不会丢）。
+    window.location.replace(
+      redirect === '' ? '/login' : `/login?redirect=${encodeURIComponent(redirect)}`,
+    )
+  }, [location.pathname, location.searchStr])
+
+  return <AuthLoadingScreen />
+}
+
+/** 后端不可达：不要伪装成“未登录”，否则用户会以为是自己口令错了。 */
+function AuthErrorScreen() {
+  const { t } = useTranslation()
+  const error = useOrgStore((s) => s.error)
+  const bootstrap = useOrgStore((s) => s.bootstrap)
+
+  return (
+    <div className="flex min-h-svh flex-col items-center justify-center gap-3 bg-background px-6 text-center">
+      <ServerOff className="size-7 text-destructive" />
+      <div className="space-y-1">
+        <p className="font-medium">{t('listState.error')}</p>
+        <p className="max-w-md text-sm text-muted-foreground">
+          {error ?? '无法连接后端服务，请确认 server/ 已启动。'}
+        </p>
+      </div>
+      <Button variant="outline" size="sm" onClick={() => void bootstrap()}>
+        <RefreshCw className="size-4" />
+        {t('listState.retry')}
+      </Button>
+    </div>
   )
 }

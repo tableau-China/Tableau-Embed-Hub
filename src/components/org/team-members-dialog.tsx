@@ -71,16 +71,20 @@ export function TeamMembersDialog({
   const memberTeamCount = (userId: number) =>
     members.filter((m) => m.userId === userId).length
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     const userId = Number(newUserId)
     if (!Number.isInteger(userId)) {
       toast.error(t('teams.selectUserRequired'))
       return
     }
-    addMember(team.id, userId, newRole)
-    toast.success(t('teams.memberAdded'))
-    setNewUserId('')
-    setNewRole('viewer')
+    try {
+      await addMember(team.id, userId, newRole)
+      toast.success(t('teams.memberAdded'))
+      setNewUserId('')
+      setNewRole('viewer')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('listState.error'))
+    }
   }
 
   return (
@@ -146,11 +150,15 @@ export function TeamMembersDialog({
                   <>
                     <Select
                       value={row.role}
-                      onValueChange={(role) => {
-                        updateMember(team.id, row.userId, {
-                          role: role as TeamRole,
-                        })
-                        toast.success(t('teams.memberUpdated'))
+                      onValueChange={async (role) => {
+                        try {
+                          await updateMember(team.id, row.userId, {
+                            role: role as TeamRole,
+                          })
+                          toast.success(t('teams.memberUpdated'))
+                        } catch (error) {
+                          toast.error(error instanceof Error ? error.message : t('listState.error'))
+                        }
                       }}
                     >
                       <SelectTrigger
@@ -182,9 +190,13 @@ export function TeamMembersDialog({
                           : t('teams.setDefaultTeam')
                       }
                       disabled={isDefault}
-                      onClick={() => {
-                        updateMember(team.id, row.userId, { isDefault: true })
-                        toast.success(t('teams.memberUpdated'))
+                      onClick={async () => {
+                        try {
+                          await updateMember(team.id, row.userId, { isDefault: true })
+                          toast.success(t('teams.memberUpdated'))
+                        } catch (error) {
+                          toast.error(error instanceof Error ? error.message : t('listState.error'))
+                        }
                       }}
                     >
                       <Star
@@ -207,12 +219,17 @@ export function TeamMembersDialog({
                           : t('teams.removeMember')
                       }
                       disabled={memberTeamCount(row.userId) <= 1}
-                      onClick={() => {
-                        if (!removeMember(team.id, row.userId)) {
-                          toast.error(t('users.lastTeamBlocked'))
-                          return
+                      onClick={async () => {
+                        try {
+                          const removed = await removeMember(team.id, row.userId)
+                          if (!removed) {
+                            toast.error(t('users.lastTeamBlocked'))
+                            return
+                          }
+                          toast.success(t('teams.memberRemoved'))
+                        } catch (error) {
+                          toast.error(error instanceof Error ? error.message : t('listState.error'))
                         }
-                        toast.success(t('teams.memberRemoved'))
                       }}
                     >
                       <Trash2 className="size-4" />

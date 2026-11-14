@@ -16,6 +16,23 @@
 
 ---
 
+## 🔧 2026-11-14 — 新增「股票行情」「K 线图」两页（含总 JS 预算调整）
+
+两个只读页，团队作用域：`/t/{slug}/stock`（近 90 天日线明细表）与 `/t/{slug}/candles`（蜡烛图）。
+数据来自腾讯公开 K 线接口，**浏览器直连**（该端点带 `Access-Control-Allow-Origin: *`，不需要反代）。
+
+- 数据层 `src/features/stock/lib/stock-api.ts`：字段顺序是 `date, open, close, high, low, volume`
+  —— **开收高低，不是 OHLC**，按 OHLC 解析会得到「最高价低于开盘价」的脏数据；
+  `qfq` 请求在 A 股返回 `qfqday`、个别标的只给 `day`。单次请求上限约 640 根，
+  看更长历史必须带日期区间：`fetchStockHistory()` 按自然年分段并发拉取后按日期去重合并（5 年 ≈ 1200 根）。
+- 图表选 **lightweight-charts 5.x**（canvas）：几千根 K 线仍可流畅缩放平移，candlestick 是原生图元
+  （影线 = link、实体 = ranged rect）。recharts / @tanstack/charts 是 SVG / React 组件树渲染，
+  数据量一大就掉帧，且前者的蜡烛图要用 `Bar + ErrorBar` 模拟出来。主题切换时重建图表（canvas 颜色取不到 CSS 变量）。
+- **总 JS gzip 预算 550 → 600 KB**：图表库懒加载 chunk 约 56 KB gzip；首屏预算 260 KB 未动，
+  首屏实测仍是 257.8 KB。预算调整理由同步写进了 `scripts/check-bundle.mjs` 的注释。
+- 新增页面的接线按 `docs/route-permissions.md` 的步骤走，并补上了那份文档漏掉的第 5 步：
+  表头标题映射 `components/header.tsx` 的 `SEGMENT_TITLE_KEYS`（漏了不报错，表头会静默显示「页面未找到」）。
+
 ## ✅ v0.15.0 — 底座五件套 + 权限/错误页补齐 + 工作台重做（2026-11-08）
 
 主题：把底座补齐到「别的项目可以直接接走」—— 语言、列表、导航、表单、账号流各有一套公共件。

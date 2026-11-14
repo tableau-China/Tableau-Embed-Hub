@@ -134,6 +134,26 @@ export const ROUTE_CATALOG = [
   },
   // 可选功能（当前是 Tableau）。去掉功能 = 改 src/features/registry.ts，不要在这里逐条删。
   ...FEATURE_ROUTES,
+  {
+    // 股票行情明细：外部公开行情（腾讯 K 线接口）的可视化样例页。
+    // 只读、不写任何业务数据，因此默认对三个团队岗位开放（与 fail-closed 的配置页形成对照）。
+    key: 'page.stock',
+    to: '/t/$teamSlug/stock',
+    scope: 'team',
+    group: 'general',
+    labelKey: 'nav.stock',
+    defaultRoles: ['team-admin', 'analyst', 'viewer'],
+  },
+  {
+    // 股票 K 线图：与上面同源的数据（腾讯 K 线接口），只是用蜡烛图看走势。
+    // 只读页面，默认对三个团队岗位开放。
+    key: 'page.candles',
+    to: '/t/$teamSlug/candles',
+    scope: 'team',
+    group: 'general',
+    labelKey: 'nav.candles',
+    defaultRoles: ['team-admin', 'analyst', 'viewer'],
+  },
   /* —— 跨团队页面（无 slug）：按全局身份求值 —— */
   {
     // AI 对话页：模板作为「AI 应用起点」的样板页。
