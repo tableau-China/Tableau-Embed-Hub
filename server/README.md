@@ -3,6 +3,10 @@
 用户、团队、成员关系与登录会话的服务端实现，对应前端 `tableau-embed-hub`。
 完整设计与取舍见 [docs/backend-identity-plan.md](../docs/backend-identity-plan.md)。
 
+> 💡 **不想手动装 PostgreSQL？** 本仓库提供 `docker-compose.yml` 与
+> [docs/pg-quickstart.md](../docs/pg-quickstart.md)：`docker compose up -d` 起库后
+> `pnpm db:migrate && pnpm db:seed` 即可，无需本机 Postgres.app。
+
 ## 本地运行
 
 ```bash
