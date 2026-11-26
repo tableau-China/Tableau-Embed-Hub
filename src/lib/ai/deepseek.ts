@@ -59,7 +59,7 @@ export function createProxyProvider(options: { proxyUrl: string; model: string }
       let content = ''
 
       try {
-        for (;;) {
+        streamLoop: for (;;) {
           const { done, value } = await reader.read()
           if (done) break
           buffer += decoder.decode(value, { stream: true })
@@ -72,7 +72,7 @@ export function createProxyProvider(options: { proxyUrl: string; model: string }
             const trimmed = line.trim()
             if (trimmed === '' || !trimmed.startsWith('data:')) continue
             const payload = trimmed.slice(5).trim()
-            if (payload === '[DONE]') break
+            if (payload === '[DONE]') break streamLoop
             try {
               const parsed = JSON.parse(payload) as {
                 choices?: { delta?: { content?: unknown } }[]
