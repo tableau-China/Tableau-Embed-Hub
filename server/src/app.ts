@@ -5,6 +5,7 @@ import { config } from './config.js'
 import { query } from './db.js'
 import { ApiError } from './errors.js'
 import { authRoutes } from './routes/auth.js'
+import { departmentRoutes } from './routes/departments.js'
 import { orgRoutes } from './routes/org.js'
 import { teamRoutes } from './routes/teams.js'
 import { userRoutes } from './routes/users.js'
@@ -47,6 +48,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(orgRoutes)
   await app.register(userRoutes)
   await app.register(teamRoutes)
+  await app.register(departmentRoutes)
 
   return app
 }

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { assertSystemAdmin, requireAuth } from '../auth-guard.js'
 import { config } from '../config.js'
 import { query, withTransaction } from '../db.js'
+import { unassignedDepartmentId } from '../departments.js'
 import { conflict, forbidden, notFound, unauthorized } from '../errors.js'
 import { parseBody, parseId } from '../http.js'
 import {
@@ -31,6 +32,7 @@ const createUserSchema = z.object({
   status: statusSchema.default('active'),
   teamId: z.number().int().positive().optional(),
   role: roleSchema.default('viewer'),
+  departmentId: z.number().int().positive().optional(),
 })
 
 const patchUserSchema = z
@@ -40,6 +42,7 @@ const patchUserSchema = z
     email: emailSchema.optional(),
     isSystemAdmin: z.boolean().optional(),
     status: statusSchema.optional(),
+    departmentId: z.number().int().positive().nullable().optional(),
     currentPassword: z.string().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, '没有要更新的字段')
@@ -95,10 +98,22 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
           throw conflict('no_team', '还没有任何团队，不能创建用户；请先创建团队')
         }
 
+        const departmentId = body.departmentId ?? (await unassignedDepartmentId(client))
+        if (departmentId === null) {
+          throw conflict('no_department', '还没有默认部门，请先执行部门迁移')
+        }
+        const departmentResult = await client.query<{ id: number }>(
+          'select id from core.departments where id = $1',
+          [departmentId],
+        )
+        if (!departmentResult.rows[0]) {
+          throw conflict('department_not_found', '所选部门不存在')
+        }
+
         const userResult = await client.query<DbUserRow>(
           `insert into core.users
-             (username, name, email, initials, is_system_admin, status, password_updated_at)
-           values ($1, $2, $3, $4, $5, $6, $7)
+             (username, name, email, initials, is_system_admin, status, password_updated_at, department_id)
+           values ($1, $2, $3, $4, $5, $6, $7, $8)
            returning *`,
           [
             body.username,
@@ -108,6 +123,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
             body.isSystemAdmin,
             body.status,
             body.password ? new Date() : null,
+            departmentId,
           ],
         )
         const user = userResult.rows[0]!
@@ -152,8 +168,13 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       const isAdmin = me.isSystemAdmin
 
       if (!isAdmin && !isSelf) throw forbidden('只能修改自己的资料')
-      if (!isAdmin && (body.isSystemAdmin !== undefined || body.status !== undefined)) {
-        throw forbidden('只有系统管理员可以修改账号状态或系统管理员身份')
+      if (
+        !isAdmin &&
+        (body.isSystemAdmin !== undefined ||
+          body.status !== undefined ||
+          body.departmentId !== undefined)
+      ) {
+        throw forbidden('只有系统管理员可以修改账号状态、系统管理员身份或所属部门')
       }
 
       // 登录名只允许本人带着口令改；管理员侧表单不提供这个字段
@@ -190,6 +211,18 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       if (body.email !== undefined) set('email', body.email)
       if (body.isSystemAdmin !== undefined) set('is_system_admin', body.isSystemAdmin)
       if (body.status !== undefined) set('status', body.status)
+      if (body.departmentId !== undefined) {
+        const departmentId = body.departmentId ?? (await unassignedDepartmentId(client))
+        if (departmentId === null) {
+          throw conflict('no_department', '还没有默认部门，请先执行部门迁移')
+        }
+        const departmentResult = await client.query<{ id: number }>(
+          'select id from core.departments where id = $1',
+          [departmentId],
+        )
+        if (!departmentResult.rows[0]) throw notFound('部门不存在')
+        set('department_id', departmentId)
+      }
       if (assignments.length === 0) return target
 
       values.push(id)

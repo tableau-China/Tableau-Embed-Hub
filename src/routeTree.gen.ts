@@ -16,6 +16,7 @@ import { Route as R500RouteImport } from './routes/500'
 import { Route as AiRouteImport } from './routes/ai'
 import { Route as ComponentsRouteImport } from './routes/components'
 import { Route as ConfigRouteImport } from './routes/config'
+import { Route as DepartmentsRouteImport } from './routes/departments'
 import { Route as FavoritesRouteImport } from './routes/favorites'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HelpRouteImport } from './routes/help'
@@ -77,6 +78,11 @@ const ComponentsRoute = ComponentsRouteImport.update({
 const ConfigRoute = ConfigRouteImport.update({
   id: '/config',
   path: '/config',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DepartmentsRoute = DepartmentsRouteImport.update({
+  id: '/departments',
+  path: '/departments',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FavoritesRoute = FavoritesRouteImport.update({
@@ -224,6 +230,7 @@ export interface FileRoutesByFullPath {
   '/ai': typeof AiRoute
   '/components': typeof ComponentsRoute
   '/config': typeof ConfigRouteWithChildren
+  '/departments': typeof DepartmentsRoute
   '/favorites': typeof FavoritesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
@@ -259,6 +266,7 @@ export interface FileRoutesByTo {
   '/500': typeof R500Route
   '/ai': typeof AiRoute
   '/components': typeof ComponentsRoute
+  '/departments': typeof DepartmentsRoute
   '/favorites': typeof FavoritesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
@@ -295,6 +303,7 @@ export interface FileRoutesById {
   '/ai': typeof AiRoute
   '/components': typeof ComponentsRoute
   '/config': typeof ConfigRouteWithChildren
+  '/departments': typeof DepartmentsRoute
   '/favorites': typeof FavoritesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
@@ -333,6 +342,7 @@ export interface FileRouteTypes {
     | '/ai'
     | '/components'
     | '/config'
+    | '/departments'
     | '/favorites'
     | '/forgot-password'
     | '/help'
@@ -368,6 +378,7 @@ export interface FileRouteTypes {
     | '/500'
     | '/ai'
     | '/components'
+    | '/departments'
     | '/favorites'
     | '/forgot-password'
     | '/help'
@@ -403,6 +414,7 @@ export interface FileRouteTypes {
     | '/ai'
     | '/components'
     | '/config'
+    | '/departments'
     | '/favorites'
     | '/forgot-password'
     | '/help'
@@ -440,6 +452,7 @@ export interface RootRouteChildren {
   AiRoute: typeof AiRoute
   ComponentsRoute: typeof ComponentsRoute
   ConfigRoute: typeof ConfigRouteWithChildren
+  DepartmentsRoute: typeof DepartmentsRoute
   FavoritesRoute: typeof FavoritesRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HelpRoute: typeof HelpRoute
@@ -505,6 +518,13 @@ declare module '@tanstack/react-router' {
       path: '/config'
       fullPath: '/config'
       preLoaderRoute: typeof ConfigRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/departments': {
+      id: '/departments'
+      path: '/departments'
+      fullPath: '/departments'
+      preLoaderRoute: typeof DepartmentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/favorites': {
@@ -752,6 +772,7 @@ const rootRouteChildren: RootRouteChildren = {
   AiRoute: AiRoute,
   ComponentsRoute: ComponentsRoute,
   ConfigRoute: ConfigRouteWithChildren,
+  DepartmentsRoute: DepartmentsRoute,
   FavoritesRoute: FavoritesRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   HelpRoute: HelpRoute,

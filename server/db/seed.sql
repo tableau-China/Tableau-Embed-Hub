@@ -1,4 +1,5 @@
 -- 演示数据：与 v0.15.0 前端种子一致（6 用户 / 3 团队 / 10 条成员关系）
+-- 部门默认：admin 归「总部(ROOT)」，其余用户归「未分配(NA)」（部门由 002_departments.sql 初始化）
 -- 所有账号的登录口令仍是共享的 password（见 server/src/config.ts 的 DEMO_PASSWORD）
 
 begin;
@@ -9,13 +10,13 @@ insert into core.teams (id, name, slug, description, logo, suspended, created_at
   (3, 'Acme Data Platform', 'acme_data_platform', 'Data platform & governance pipeline demos', 'workflow', false, '2026-08-03T00:00:00Z')
 on conflict (id) do nothing;
 
-insert into core.users (id, username, name, email, initials, is_system_admin, status, created_at) values
-  (1, 'admin', 'Admin', 'admin@example.com', 'AD', true, 'active', '2026-08-01T00:00:00Z'),
-  (2, 'alice.chen', 'Alice Chen', 'alice@example.com', 'AC', false, 'active', '2026-08-02T00:00:00Z'),
-  (3, 'bob.martin', 'Bob Martin', 'bob@example.com', 'BM', false, 'active', '2026-08-03T00:00:00Z'),
-  (4, 'carol.white', 'Carol White', 'carol@example.com', 'CW', false, 'disabled', '2026-08-04T00:00:00Z'),
-  (5, 'dave.kim', 'Dave Kim', 'dave@example.com', 'DK', false, 'active', '2026-08-05T00:00:00Z'),
-  (6, 'eve.torres', 'Eve Torres', 'eve@example.com', 'ET', false, 'disabled', '2026-08-06T00:00:00Z')
+insert into core.users (id, username, name, email, initials, is_system_admin, status, created_at, department_id) values
+  (1, 'admin', 'Admin', 'admin@example.com', 'AD', true, 'active', '2026-08-01T00:00:00Z', (select id from core.departments where code = 'ROOT')),
+  (2, 'alice.chen', 'Alice Chen', 'alice@example.com', 'AC', false, 'active', '2026-08-02T00:00:00Z', (select id from core.departments where code = 'NA')),
+  (3, 'bob.martin', 'Bob Martin', 'bob@example.com', 'BM', false, 'active', '2026-08-03T00:00:00Z', (select id from core.departments where code = 'NA')),
+  (4, 'carol.white', 'Carol White', 'carol@example.com', 'CW', false, 'disabled', '2026-08-04T00:00:00Z', (select id from core.departments where code = 'NA')),
+  (5, 'dave.kim', 'Dave Kim', 'dave@example.com', 'DK', false, 'active', '2026-08-05T00:00:00Z', (select id from core.departments where code = 'NA')),
+  (6, 'eve.torres', 'Eve Torres', 'eve@example.com', 'ET', false, 'disabled', '2026-08-06T00:00:00Z', (select id from core.departments where code = 'NA'))
 on conflict (id) do nothing;
 
 insert into core.team_members (team_id, user_id, role, is_default) values

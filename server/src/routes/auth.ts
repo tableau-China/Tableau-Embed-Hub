@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 
 import { config } from '../config.js'
+import { isDepartmentAdmin } from '../departments.js'
 import {
   clearSessionCookie,
   requireAuth,
@@ -23,7 +24,10 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     const body = parseBody(loginSchema, request.body)
 
     const rows = await query<DbUserRow>(
-      'select * from core.users where lower(username) = lower($1)',
+      `select u.*, d.name as department_name
+         from core.users u
+         left join core.departments d on d.id = u.department_id
+        where lower(u.username) = lower($1)`,
       [body.username],
     )
     const user = rows[0]
@@ -39,7 +43,9 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     const session = await createSession(user.id, request.headers['user-agent'], request.ip)
     setSessionCookie(reply, session.token)
 
-    return { user: toApiUser(user) }
+    return {
+      user: { ...toApiUser(user), isDepartmentAdmin: await isDepartmentAdmin(user.id) },
+    }
   })
 
   app.post('/api/auth/logout', async (request, reply) => {

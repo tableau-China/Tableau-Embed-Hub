@@ -1,4 +1,6 @@
 /// <reference types="vite/client" />
+/// <reference types="vite-plugin-pwa/react" />
+/// <reference types="vite-plugin-pwa/client" />
 
 /**
  * 环境变量声明（模板见 .env.example，接入步骤见 docs/tableau-setup.md）。
@@ -53,6 +55,9 @@ interface ImportMetaEnv {
    * 负载形状见 src/lib/error-reporting.ts 的 ErrorReport；只放收集地址，不要放 token。
    */
   readonly VITE_ERROR_REPORT_URL?: string
+
+  /** 开发期启用 PWA/SW 调试（生产构建恒启用）；只在 vite.config.ts 的 devOptions 使用。 */
+  readonly VITE_PWA_DEV?: string
 }
 
 interface ImportMeta {

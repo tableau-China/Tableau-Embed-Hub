@@ -3,6 +3,7 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react-swc'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 import { tableauDevProxy } from './src/features/tableau/dev-proxy'
 
@@ -36,6 +37,27 @@ export default defineConfig(({ mode }) => {
       tanstackRouter({ autoCodeSplitting: true }),
       react(),
       tailwindcss(),
+      /**
+       * 只做「有新版本时提示刷新」所需的最小 PWA：
+       * - prompt：新 SW 就绪后不自动接管，由 PwaUpdateNotifier 弹 toast 让用户确认；
+       * - manifest: false：本模板不强制安装成桌面应用，避免额外图标/清单维护；
+       * - navigateFallback 只接管页面导航，/api 与 Tableau 代理请求一律走网络。
+       */
+      VitePWA({
+        registerType: 'prompt',
+        injectRegister: null,
+        manifest: false,
+        devOptions: {
+          enabled: env.VITE_PWA_DEV === '1',
+          type: 'module',
+        },
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,svg,png,ico,woff,woff2}'],
+          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api/, /^\/tableau-proxy/],
+        },
+      }),
     ],
     resolve: {
       alias: {

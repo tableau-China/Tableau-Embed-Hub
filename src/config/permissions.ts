@@ -79,6 +79,8 @@ export const ROLE_SCOPE_KEYS: Record<RoleKey, string> = {
 export interface ActorContext {
   /** 全局系统管理员（org-store 的 User.isSystemAdmin） */
   readonly isSystemAdmin: boolean
+  /** 是否是任一部门的部门管理员（只读进入 /departments；数据范围由服务端收口） */
+  readonly isDepartmentAdmin: boolean
   /** 当前团队里的岗位；无当前团队或非成员时为 null */
   readonly teamRole: TeamRole | null
 }
@@ -182,6 +184,16 @@ export const ROUTE_CATALOG = [
     labelKey: 'nav.teams',
     defaultRoles: ['member'],
     required: true, // 无团队用户的唯一出口（/ → /teams），必须保留
+  },
+  {
+    // 部门组织树：写操作仅系统管理员；部门管理员可只读进入自己管理的子树（actorCan 单独放行）。
+    // 默认角色为空 = fail-closed，普通成员在侧边栏看不到入口，直达会被拦。
+    key: 'page.departments',
+    to: '/departments',
+    scope: 'global',
+    group: 'settings',
+    labelKey: 'nav.departments',
+    defaultRoles: [],
   },
   {
     // 个人资料（v0.7.0 由 /settings 改名而来）：入口在左下角用户菜单，不在侧边栏（navHidden）——

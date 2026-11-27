@@ -15,7 +15,7 @@
 
 | 项 | 事实 |
 |---|---|
-| 前端 | `tableau-embed-hub` v0.15.0，React 19 + TanStack Router + Zustand，纯前端 SPA |
+| 前端 | `tableau-embed-hub` v0.16.0，React 19 + TanStack Router + Zustand，纯前端 SPA |
 | 组织数据 | `src/stores/org-store.ts`：6 个用户、3 个团队、10 条成员关系，持久化在 localStorage（key `tableau-embed-hub:org`） |
 | 登录 | `src/lib/auth.ts` 共享演示口令 `password`；`src/lib/session.ts` 把 `userId` 写进 sessionStorage；`__root.tsx` 据此做路由守卫 |
 | 权限 | `permission-store` 的「角色 × 页面」矩阵也在 localStorage；服务端目前不参与鉴权 |

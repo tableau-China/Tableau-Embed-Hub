@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/components/ui/sonner'
 import { Star, Trash2 } from 'lucide-react'
@@ -27,6 +28,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { useSidebar } from '@/components/ui/sidebar'
 import { TeamLogo } from '@/components/org/team-logo'
+import { fetchDepartments } from '@/lib/departments-api'
 import {
   TEAM_ROLES,
   TEAM_ROLE_LABEL_KEYS,
@@ -74,6 +76,15 @@ export function UserFormDialog({ user, open, onOpenChange }: UserFormDialogProps
   const currentUserId = useOrgStore((s) => s.currentUserId)
   const updateUser = useOrgStore((s) => s.updateUser)
 
+  // 部门目录：编辑用户时要能改「所属部门」。与 /departments 页共用同一份缓存。
+  const deptsQuery = useQuery({
+    queryKey: ['departments'],
+    queryFn: fetchDepartments,
+    enabled: open,
+  })
+  const departments = deptsQuery.data?.departments ?? []
+  const defaultDeptId = deptsQuery.data?.unassignedId ?? deptsQuery.data?.rootId ?? null
+
   const editing = user !== undefined
   const [username, setUsername] = useState('')
   const [name, setName] = useState('')
@@ -81,6 +92,7 @@ export function UserFormDialog({ user, open, onOpenChange }: UserFormDialogProps
   const [password, setPassword] = useState('')
   const [status, setStatus] = useState<UserStatus>('active')
   const [isSystemAdmin, setIsSystemAdmin] = useState(false)
+  const [departmentId, setDepartmentId] = useState('')
 
   // 打开（或切换编辑目标）时把表单恢复为该用户的值。
   // 用渲染期派生（React 官方 "adjusting state when props change" 模式）替代 effect 内 setState：
@@ -95,6 +107,7 @@ export function UserFormDialog({ user, open, onOpenChange }: UserFormDialogProps
       setPassword('')
       setStatus(user?.status ?? 'active')
       setIsSystemAdmin(user?.isSystemAdmin ?? false)
+      setDepartmentId(user?.departmentId != null ? String(user.departmentId) : '')
     }
   }
 
@@ -137,6 +150,7 @@ export function UserFormDialog({ user, open, onOpenChange }: UserFormDialogProps
           email: trimmedEmail,
           isSystemAdmin,
           status,
+          ...(departmentId ? { departmentId: Number(departmentId) } : {}),
         })
         toast.success(t('users.updated'))
         onOpenChange(false)
@@ -174,6 +188,7 @@ export function UserFormDialog({ user, open, onOpenChange }: UserFormDialogProps
         isSystemAdmin,
         status,
         teamId: activeTeamId ?? undefined,
+        ...(departmentId ? { departmentId: Number(departmentId) } : {}),
       })
       if (!created) {
         toast.error(t('users.noTeamAvailable'))
@@ -241,6 +256,38 @@ export function UserFormDialog({ user, open, onOpenChange }: UserFormDialogProps
               onChange={(e) => setEmail(e.target.value)}
               placeholder={t('users.emailPlaceholder')}
             />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="user-department">{t('departments.assignUser')}</Label>
+            <Select
+              value={departmentId || (defaultDeptId != null ? String(defaultDeptId) : '')}
+              onValueChange={setDepartmentId}
+            >
+              <SelectTrigger id="user-department" className="w-full">
+                <SelectValue placeholder={t('departments.selectDepartment')}>
+                  {(() => {
+                    const id = departmentId || (defaultDeptId != null ? String(defaultDeptId) : '')
+                    const department = departments.find((item) => String(item.id) === id)
+                    return department
+                      ? `${'　'.repeat(department.depth)}${department.name}（${department.code}）`
+                      : undefined
+                  })()}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {departments
+                  .filter(
+                    (department) =>
+                      department.status === 'active' || String(department.id) === departmentId,
+                  )
+                  .map((department) => (
+                    <SelectItem key={department.id} value={String(department.id)}>
+                      {`${'　'.repeat(department.depth)}${department.name}（${department.code}）`}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">{t('departments.adminHint')}</p>
           </div>
           {!editing && (
             <div className="grid gap-2">

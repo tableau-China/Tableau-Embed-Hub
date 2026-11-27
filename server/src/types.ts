@@ -13,6 +13,12 @@ export interface ApiUser {
   status: UserStatus
   createdAt: string
   passwordUpdatedAt?: string
+  /** 所属部门（core.departments.id）；每个用户都有一个部门（默认未分配 NA） */
+  departmentId?: number | null
+  /** 所属部门名称，列表接口顺带返回，省一次 join */
+  departmentName?: string | null
+  /** 是否是任一部门的部门管理员（可只读进入部门页） */
+  isDepartmentAdmin?: boolean
 }
 
 export interface ApiTeam {
@@ -42,6 +48,8 @@ export interface DbUserRow {
   status: UserStatus
   created_at: Date
   password_updated_at: Date | null
+  department_id?: number | null
+  department_name?: string | null
 }
 
 export interface DbTeamRow {
@@ -74,6 +82,8 @@ export function toApiUser(row: DbUserRow): ApiUser {
     ...(row.password_updated_at
       ? { passwordUpdatedAt: row.password_updated_at.toISOString() }
       : {}),
+    departmentId: row.department_id ?? null,
+    departmentName: row.department_name ?? null,
   }
 }
 

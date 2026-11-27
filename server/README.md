@@ -46,6 +46,8 @@ Vite 会把 `/api` 代理到 `http://127.0.0.1:3001`，Cookie 同源下发，不
 - `core.users`：全局用户；用户名大小写不敏感唯一
 - `core.teams`：团队；slug 唯一且不可改
 - `core.team_members`：成员关系 + 岗位 + 默认团队（每人最多一条默认）
+- `core.departments`：部门（编码唯一、建后不可改、可指定部门管理员）
+- `core.department_closure`：部门树的闭包表（树结构唯一事实源，每个节点一条 depth=0 自引用）
 - `core.sessions`：HttpOnly Cookie 对应的服务端会话（库里只存 token 的 SHA-256）
 - `core.schema_migrations`：迁移记录
 
@@ -59,6 +61,13 @@ Vite 会把 `/api` 代理到 `http://127.0.0.1:3001`，Cookie 同源下发，不
 | POST | `/api/auth/logout` | 公开 |
 | GET | `/api/auth/me` | 登录 |
 | GET | `/api/org` | 登录 |
+| GET | `/api/departments` | 登录（系统管理员全部；部门管理员只看自己管理的子树；其他人空） |
+| GET | `/api/departments/:id/users` | 登录（部门管理员仅限自己管理的子树） |
+| POST | `/api/departments` | 系统管理员 |
+| PATCH | `/api/departments/:id` | 系统管理员 |
+| POST | `/api/departments/:id/move` | 系统管理员 |
+| DELETE | `/api/departments/:id` | 系统管理员 |
+| POST | `/api/departments/assign` | 系统管理员 |
 | POST | `/api/users` | 系统管理员 |
 | PATCH | `/api/users/:id` | 系统管理员；本人可改资料/登录名 |
 | POST | `/api/users/:id/status` | 系统管理员 |

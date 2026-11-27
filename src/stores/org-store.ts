@@ -30,6 +30,12 @@ export interface OrgUser {
   status: UserStatus
   createdAt: string
   passwordUpdatedAt?: string
+  /** 所属部门（core.departments.id）；默认「未分配」 */
+  departmentId?: number | null
+  /** 所属部门名称（列表接口返回，省一次查询） */
+  departmentName?: string | null
+  /** 是否是任一部门的部门管理员（可只读进入部门页） */
+  isDepartmentAdmin?: boolean
 }
 
 export interface OrgTeam {
@@ -297,11 +303,17 @@ interface OrgState {
     status: UserStatus
     teamId?: number
     role?: TeamRole
+    departmentId?: number
   }) => Promise<OrgUser | null>
 
   updateUser: (
     id: number,
-    patch: Partial<Pick<OrgUser, 'name' | 'email' | 'username' | 'initials' | 'isSystemAdmin' | 'status'>>,
+    patch: Partial<
+      Pick<
+        OrgUser,
+        'name' | 'email' | 'username' | 'initials' | 'isSystemAdmin' | 'status' | 'departmentId'
+      >
+    >,
     opts?: { currentPassword?: string },
   ) => Promise<void>
 

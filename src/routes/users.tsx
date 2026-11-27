@@ -283,6 +283,23 @@ function UsersPage() {
         cell: ({ row }) => <span className="text-muted-foreground">{row.original.email}</span>,
       },
       {
+        id: 'department',
+        accessorFn: (user) => user.departmentName ?? '',
+        enableSorting: true,
+        meta: { displayName: t('departments.title') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('departments.title')} />
+        ),
+        cell: ({ row }) =>
+          row.original.departmentName ? (
+            <Badge variant="secondary" className="max-w-full font-normal">
+              <span className="truncate">{row.original.departmentName}</span>
+            </Badge>
+          ) : (
+            <span className="text-sm text-muted-foreground">-</span>
+          ),
+      },
+      {
         id: 'status',
         accessorKey: 'status',
         enableSorting: true,
