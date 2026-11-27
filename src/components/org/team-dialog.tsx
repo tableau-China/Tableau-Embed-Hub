@@ -76,7 +76,7 @@ export function TeamDialog({ team, open, onOpenChange }: TeamDialogProps) {
   /** 仅在用户已输入（非空）且与既有团队重复时标红，避免一打开弹窗就报错 */
   const slugTaken = slug !== '' && slugIssue === 'taken'
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const trimmed = name.trim()
     if (!trimmed) {
       toast.error(t('teams.nameRequired'))
@@ -91,27 +91,40 @@ export function TeamDialog({ team, open, onOpenChange }: TeamDialogProps) {
       toast.error(t('teams.nameTaken'))
       return
     }
-    if (editing && team) {
-      updateTeam(team.id, { name: trimmed, description, logo })
-      // 冻结状态变化走 setTeamSuspended：它会顺带重算 activeTeamId，
-      // 避免有人「停在一个刚被冻结、自己又进不去的团队」
-      if (suspended !== team.suspended) setTeamSuspended(team.id, suspended)
-      toast.success(t('teams.updated'))
-    } else {
-      if (slugIssue !== null) {
-        toast.error(
-          slugIssue === 'empty'
-            ? t('teams.slugRequired')
-            : slugIssue === 'charset'
-              ? t('teams.slugInvalid')
-              : t('teams.slugTaken'),
-        )
-        return
+    try {
+      if (editing && team) {
+        await updateTeam(team.id, { name: trimmed, description, logo })
+        // 冻结状态变化单独走服务端接口（默认团队会被服务端拒绝）
+        if (suspended !== team.suspended) {
+          const ok = await setTeamSuspended(team.id, suspended)
+          if (!ok) {
+            toast.error(t('teams.suspendDefaultBlocked'))
+            return
+          }
+        }
+        toast.success(t('teams.updated'))
+      } else {
+        if (slugIssue !== null) {
+          toast.error(
+            slugIssue === 'empty'
+              ? t('teams.slugRequired')
+              : slugIssue === 'charset'
+                ? t('teams.slugInvalid')
+                : t('teams.slugTaken'),
+          )
+          return
+        }
+        const created = await createTeam({ name: trimmed, slug, description, logo })
+        if (!created) {
+          toast.error(t('listState.error'))
+          return
+        }
+        toast.success(t('teams.created'))
       }
-      createTeam({ name: trimmed, slug, description, logo })
-      toast.success(t('teams.created'))
+      onOpenChange(false)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('listState.error'))
     }
-    onOpenChange(false)
   }
 
   return (

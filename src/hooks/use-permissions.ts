@@ -37,6 +37,7 @@ export function useActor(): ActorContext {
     const user = users.find((u) => u.id === currentUserId)
     return {
       isSystemAdmin: user?.isSystemAdmin ?? false,
+      isDepartmentAdmin: user?.isDepartmentAdmin ?? false,
       teamRole:
         team && currentUserId !== null
           ? userMemberRole(members, currentUserId, team.id)

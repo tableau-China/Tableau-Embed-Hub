@@ -1,5 +1,9 @@
+packages:
+  - 'server'
+
 allowBuilds:
   '@swc/core': true
+  esbuild: true
 minimumReleaseAgeExclude:
   - '@typescript/typescript-darwin-arm64@7.1.0-dev.20261009.1 || 7.1.0-dev.20261023.1'
   - '@typescript/typescript-darwin-x64@7.1.0-dev.20261009.1 || 7.1.0-dev.20261023.1'

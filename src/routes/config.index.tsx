@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
 import { canAccessRoute } from '@/lib/permissions'
-import { activeTeamSlug } from '@/lib/team-context'
+import { activeTeamSlug, ensureOrgLoaded } from '@/lib/team-context'
 
 /**
  * /config 根路径：落到第一个有权访问的配置页（第三方登录 → SMTP → 登录页）。
@@ -12,7 +12,8 @@ import { activeTeamSlug } from '@/lib/team-context'
  * 这里用命令式 `canAccessRoute`（beforeLoad 里不能调 hook），与渲染层的判定同源。
  */
 export const Route = createFileRoute('/config/')({
-  beforeLoad: () => {
+  beforeLoad: async () => {
+    await ensureOrgLoaded()
     if (canAccessRoute('page.config.thirdParty')) {
       throw redirect({ to: '/config/third-party', replace: true })
     }

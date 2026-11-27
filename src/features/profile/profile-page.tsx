@@ -117,7 +117,7 @@ function ProfileTab() {
     ? t('users.roleSuperAdmin')
     : t('users.roleMember')
 
-  const handleSave = () => {
+  const handleSave = async () => {
     // validate() 会「点了才全报」并把 submitted 置真
     if (!form.validate()) {
       toast.error(t('profile.fixErrors'))
@@ -127,9 +127,13 @@ function ProfileTab() {
       toast.error(t('profile.fixErrors'))
       return
     }
-    updateUser(currentUser.id, { name, email })
-    form.setValues({ name, email })
-    toast.success(t('profile.saved'))
+    try {
+      await updateUser(currentUser.id, { name, email })
+      form.setValues({ name, email })
+      toast.success(t('profile.saved'))
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('listState.error'))
+    }
   }
 
   /** 改登录名表单的底部工具条：取消 = 收起（不落库），保存 = 交给表单自己的 submit */

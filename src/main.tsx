@@ -9,6 +9,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { createRouter, RouterProvider } from '@tanstack/react-router'
 
 import { AppErrorBoundary, RouteErrorFallback } from '@/components/error-boundary'
+import { PwaUpdateNotifier } from '@/components/pwa-update-notifier'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -28,6 +29,9 @@ const router = createRouter({
    */
   defaultErrorComponent: RouteErrorFallback,
 })
+
+/** 生产构建默认启用 SW；开发期调试 PWA 时设 VITE_PWA_DEV=1（见 vite.config.ts）。 */
+const PWA_ENABLED = import.meta.env.PROD || import.meta.env.VITE_PWA_DEV === '1'
 
 // 兜住不在 React 渲染路径上的异常（事件回调 / 异步 promise / 第三方脚本）
 installGlobalErrorReporting()
@@ -62,6 +66,7 @@ createRoot(document.getElementById('root')!).render(
             <RouterProvider router={router} />
           </AppErrorBoundary>
           <Toaster />
+          {PWA_ENABLED && <PwaUpdateNotifier />}
         </TooltipProvider>
         {ReactQueryDevtools ? (
           <Suspense fallback={null}>

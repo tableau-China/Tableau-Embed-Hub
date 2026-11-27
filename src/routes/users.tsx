@@ -191,9 +191,9 @@ function UsersPage() {
   }))
 
   /** 冻结 / 解冻用户：冻结后无法登录（store 里也拦一道） */
-  const handleToggleFreeze = (user: OrgUser) => {
+  const handleToggleFreeze = async (user: OrgUser) => {
     const frozen = user.status === 'active'
-    if (!freezeUser(user.id, frozen)) {
+    if (!(await freezeUser(user.id, frozen))) {
       toast.error(
         user.id === currentUserId
           ? t('users.cannotFreezeSelf')
@@ -208,7 +208,7 @@ function UsersPage() {
     )
   }
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deletingUser) return
     if (deletingUser.id === currentUserId) {
       toast.error(t('users.cannotDeleteSelf'))
@@ -223,9 +223,14 @@ function UsersPage() {
         return
       }
     }
-    deleteUser(deletingUser.id)
-    toast.success(t('users.deleted', { name: deletingUser.name }))
-    setDeletingUser(null)
+    try {
+      await deleteUser(deletingUser.id)
+      toast.success(t('users.deleted', { name: deletingUser.name }))
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('listState.error'))
+    } finally {
+      setDeletingUser(null)
+    }
   }
 
   /* ------------------------------ 列定义 ------------------------------ */
@@ -276,6 +281,23 @@ function UsersPage() {
           <DataTableColumnHeader column={column} title={t('users.email')} />
         ),
         cell: ({ row }) => <span className="text-muted-foreground">{row.original.email}</span>,
+      },
+      {
+        id: 'department',
+        accessorFn: (user) => user.departmentName ?? '',
+        enableSorting: true,
+        meta: { displayName: t('departments.title') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('departments.title')} />
+        ),
+        cell: ({ row }) =>
+          row.original.departmentName ? (
+            <Badge variant="secondary" className="max-w-full font-normal">
+              <span className="truncate">{row.original.departmentName}</span>
+            </Badge>
+          ) : (
+            <span className="text-sm text-muted-foreground">-</span>
+          ),
       },
       {
         id: 'status',

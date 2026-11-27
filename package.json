@@ -1,7 +1,7 @@
 {
   "name": "tableau-embed-hub",
   "private": true,
-  "version": "0.15.0",
+  "version": "0.16.0",
   "packageManager": "pnpm@12.9.1",
   "engines": {
     "node": ">=24 <25"
@@ -10,6 +10,9 @@
   "description": "开源的多团队管理后台 + Tableau 嵌入可视化起点：把 Tableau Cloud / Tableau Server 的工作簿与视图嵌进自己的产品（React 19 + shadcn/ui + Tailwind v4 + TanStack Router，含团队作用域路由与页面级权限）",
   "scripts": {
     "dev": "vite",
+    "dev:api": "pnpm --filter @teh/server dev",
+    "db:migrate": "pnpm --filter @teh/server migrate",
+    "db:seed": "pnpm --filter @teh/server seed",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
@@ -45,6 +48,7 @@
     "i18next": "^26.7.2",
     "i18next-browser-languagedetector": "^8.3.1",
     "jose": "^6.2.18",
+    "lightweight-charts": "^5.3.0",
     "lucide-react": "1.81.0",
     "next-themes": "^0.4.6",
     "radix-ui": "^1.8.1",
@@ -77,6 +81,8 @@
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-eslint": "8.74.0",
     "vite": "^8.3.8",
-    "vitest": "5.1.2"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "5.1.2",
+    "workbox-window": "^7.4.1"
   }
 }

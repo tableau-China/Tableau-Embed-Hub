@@ -59,9 +59,14 @@
 1. 建路由文件 `src/routes/...`；
 2. 在 `ROUTE_CATALOG` **登记一行**：`key`（唯一，建议 `page.<应用>.<页面>`）、`to`（与路由模式一致）、`scope`、`group`、`labelKey`、`defaultRoles`；
 3. 在 `src/components/app-sidebar.tsx` 的 `ICONS` 里配上图标（`Record<RouteKey, LucideIcon>`，漏配 tsc 会报错）；
-4. 补 `src/i18n/locales/en-US/common.json` 的 nav key（`pnpm check:i18n` 会卡）。
+   同一张映射在 `src/components/command-palette.tsx` 还有一份，**两处都要配**（同样是 `Record<RouteKey, …>`，tsc 会拦住）；
+4. 补 `src/i18n/locales/*/common.json` 的 nav key（只补一种语言会被 `pnpm check:i18n` 卡住）；
+5. 在 `src/components/header.tsx` 的 `SEGMENT_TITLE_KEYS` 里补一行「路由段 → 标题 key」。
+   **这一步没有编译期保护**：漏了不会报错，表头会静默显示「页面未找到」——
+   页面本身正常，只有标签错了，属于最容易漏看的一处。
 
-→ 侧边栏入口、URL 直达拦截、权限页勾选行**三处同时生效**，不需要再改其他地方。
+→ 侧边栏入口、URL 直达拦截、权限页勾选行**三处同时生效**；再加第 3/4/5 步的表头与图标接线，
+   一个新页面才算真正完工。
 
 若入口不在侧边栏（如左下角用户菜单里的 Profile）：第 2 步加 `navHidden: true`，并在那个入口处用 `useCan()` 过滤 —— 该页面依旧出现在权限页矩阵里（这是有意的：入口位置与权限判定分开）。
 

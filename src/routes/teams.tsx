@@ -87,27 +87,32 @@ function TeamsPage() {
   // 表格按创建次序（id 升序）展示
   const orderedTeams = sortTeamsById(teams)
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deletingTeam) return
     const name = deletingTeam.name
-    // 两类拒绝原因分开提示：默认团队不可删除 / 有人只属于这个团队（store 同样兜底）
-    if (!deleteTeam(deletingTeam.id)) {
-      toast.error(
-        isDefaultTeam(teams, deletingTeam.id)
-          ? t('teams.deleteDefaultBlocked')
-          : t('teams.deleteBlocked'),
-      )
-      return
+    // 两类拒绝原因分开提示：默认团队不可删除 / 有人只属于这个团队（服务端同样兜底）
+    try {
+      if (!(await deleteTeam(deletingTeam.id))) {
+        toast.error(
+          isDefaultTeam(teams, deletingTeam.id)
+            ? t('teams.deleteDefaultBlocked')
+            : t('teams.deleteBlocked'),
+        )
+        return
+      }
+      toast.success(t('teams.deleted', { name }))
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('listState.error'))
+    } finally {
+      setDeletingTeam(null)
     }
-    toast.success(t('teams.deleted', { name }))
-    setDeletingTeam(null)
   }
 
   /** 冻结 / 解冻团队：冻结后除系统管理员外都进不来（成员自动回落到自己的其它团队） */
-  const handleToggleSuspend = (team: OrgTeam) => {
+  const handleToggleSuspend = async (team: OrgTeam) => {
     const next = !team.suspended
-    // store 拒绝时（默认团队不可冻结）给出明确原因，不静默失败
-    if (!setTeamSuspended(team.id, next)) {
+    // 服务端拒绝时（默认团队不可冻结）给出明确原因，不静默失败
+    if (!(await setTeamSuspended(team.id, next))) {
       toast.error(t('teams.suspendDefaultBlocked'))
       return
     }

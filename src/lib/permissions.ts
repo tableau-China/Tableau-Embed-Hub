@@ -78,6 +78,8 @@ export function scopeOfPermission(key: PermissionKey): RouteScope {
 
 /** 给定身份 + 授权矩阵，是否可访问某权限键（路由键与动作键通用） */
 export function actorCan(grants: RoleGrants, actor: ActorContext, key: PermissionKey): boolean {
+  // 部门管理员：只读进入「部门」页（页面内所有写操作由 isSystemAdmin 控制，接口也会拒绝写）
+  if (actor.isDepartmentAdmin && key === 'page.departments') return true
   return hasAnyPermission(grants, rolesForScope(scopeOfPermission(key), actor), key)
 }
 
@@ -119,6 +121,7 @@ export function currentActor(): ActorContext {
   const team = resolveCurrentTeam(pathname, teams, activeTeamId)
   return {
     isSystemAdmin: user?.isSystemAdmin ?? false,
+    isDepartmentAdmin: user?.isDepartmentAdmin ?? false,
     teamRole:
       team && currentUserId !== null
         ? userMemberRole(members, currentUserId, team.id)

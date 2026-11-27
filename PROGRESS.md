@@ -1,6 +1,6 @@
 # Tableau Embed Hub 项目进度（PROGRESS）
 
-> 更新于 2026-11-08 ｜ **本文档一切命令与路径均以「仓库根目录」为基准**（本仓库在多台 Mac 上各有一份工作副本，
+> 更新于 2026-11-27 ｜ **本文档一切命令与路径均以「仓库根目录」为基准**（本仓库在多台 Mac 上各有一份工作副本，
 > 各自绝对路径不同，一律不入库、不写进文档 —— 换机器时照抄这里的命令不会失效）。
 
 ## 项目概况
@@ -11,10 +11,45 @@
 - **多机副本**：本仓库在**多台 Mac 上各有一份工作副本**（同一远端 `origin/main`，内容一致），各自的绝对路径不同。
   文档一律不写机器绝对路径：命令都在**仓库根目录**下执行即可；「上次是在哪台机器改的」这类信息对复现没有价值，
   写进文档只会让另一台机器上的人误以为目录失效（本节曾踩过这个坑，2026-10-11 订正）。
-- **版本记录**：每个版本的变更/问题/待办记入 **CHANGELOG.md**（含版本对照表）；版本号需与 package.json、侧边栏显示、PROGRESS.md 交叉核对（当前 **0.15.0**）。
+- **版本记录**：每个版本的变更/问题/待办记入 **CHANGELOG.md**（含版本对照表）；版本号需与 package.json、侧边栏显示、PROGRESS.md 交叉核对（当前 **0.16.0**）。
 - **项目更名**（2026-10-09）：`shadcn-admin-cn` → 仓库/包名 **`tableau-embed-hub`**、显示名 **`Tableau Embed Hub`**（主打「Tableau 嵌入可视化」，品牌唯一来源仍是 `src/config/app.ts`）。localStorage 前缀同步改为 `tableau-embed-hub`，旧 key 保留并由 `src/lib/storage-migration.ts` 一次性迁移；细节见 CHANGELOG.md 的 `0.13.0` / `0.13.1` 节。
 
 ---
+
+## ✅ v0.16.0 — 部门（Department）功能同步（2026-11-27）
+
+把 order-center 今日落地的部门组织树同步进本仓库（原实现见 `order-center/docs/部门-设计方案.md`），
+并按本仓库技术栈重写后端（order-center 是 Spring Boot，本仓库是 Fastify + PostgreSQL）：
+
+- **数据**：`core.departments` + `core.department_closure`（闭包表，树结构唯一事实源；不存 parent_id）；
+  `core.users.department_id` 非空，默认「未分配(NA)」，迁移会建 `总部(ROOT)` / `未分配(NA)` 并回填老用户。
+- **接口**：`/api/departments` 树 CRUD / 移动 / 停用 / 分配用户；读权限为登录用户（系统管理员全部、
+  部门管理员只看自己管理的子树、其他人空树），写权限仅系统管理员；`/api/users` 创建/编辑接收 `departmentId`，
+  `/api/org` 返回 `departmentId` / `departmentName` / `isDepartmentAdmin`。
+- **前端**：新增 `/departments`（左树右成员、建/改/移/停/删/分配、部门管理员只读视图），
+  用户页加「部门」列，用户表单加「所属部门」下拉；权限目录登记 `page.departments`（默认 fail-closed，
+  部门管理员由 `actorCan` 隐式放行只读入口）；三语文案同步补齐。
+- **预算**：`check:bundle` 首屏静态 JS 260 → 262 KB（仅补 2 KB 余量：部门页三语文案 + 侧栏图标 +
+  路由目录登记实测 260.9 KB；部门页本身为懒加载 chunk，不进首屏）。理由同步写在脚本注释里。
+
+---
+
+## 🔧 2026-11-14 — 新增「股票行情」「K 线图」两页（含总 JS 预算调整）
+
+两个只读页，团队作用域：`/t/{slug}/stock`（近 90 天日线明细表）与 `/t/{slug}/candles`（蜡烛图）。
+数据来自腾讯公开 K 线接口，**浏览器直连**（该端点带 `Access-Control-Allow-Origin: *`，不需要反代）。
+
+- 数据层 `src/features/stock/lib/stock-api.ts`：字段顺序是 `date, open, close, high, low, volume`
+  —— **开收高低，不是 OHLC**，按 OHLC 解析会得到「最高价低于开盘价」的脏数据；
+  `qfq` 请求在 A 股返回 `qfqday`、个别标的只给 `day`。单次请求上限约 640 根，
+  看更长历史必须带日期区间：`fetchStockHistory()` 按自然年分段并发拉取后按日期去重合并（5 年 ≈ 1200 根）。
+- 图表选 **lightweight-charts 5.x**（canvas）：几千根 K 线仍可流畅缩放平移，candlestick 是原生图元
+  （影线 = link、实体 = ranged rect）。recharts / @tanstack/charts 是 SVG / React 组件树渲染，
+  数据量一大就掉帧，且前者的蜡烛图要用 `Bar + ErrorBar` 模拟出来。主题切换时重建图表（canvas 颜色取不到 CSS 变量）。
+- **总 JS gzip 预算 550 → 600 KB**：图表库懒加载 chunk 约 56 KB gzip；首屏预算 260 KB 未动，
+  首屏实测仍是 257.8 KB。预算调整理由同步写进了 `scripts/check-bundle.mjs` 的注释。
+- 新增页面的接线按 `docs/route-permissions.md` 的步骤走，并补上了那份文档漏掉的第 5 步：
+  表头标题映射 `components/header.tsx` 的 `SEGMENT_TITLE_KEYS`（漏了不报错，表头会静默显示「页面未找到」）。
 
 ## ✅ v0.15.0 — 底座五件套 + 权限/错误页补齐 + 工作台重做（2026-11-08）
 

@@ -56,7 +56,7 @@ export function ResetPasswordDialog({ user, open, onOpenChange }: ResetPasswordD
     setSyncedFor(null)
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (password.length < 8) {
       toast.error(t('users.passwordTooShort'))
       return
@@ -65,9 +65,13 @@ export function ResetPasswordDialog({ user, open, onOpenChange }: ResetPasswordD
       toast.error(t('users.passwordMismatch'))
       return
     }
-    setUserPassword(user.id)
-    toast.success(t('users.resetDone'))
-    onOpenChange(false)
+    try {
+      await setUserPassword(user.id, password)
+      toast.success(t('users.resetDone'))
+      onOpenChange(false)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('listState.error'))
+    }
   }
 
   return (
