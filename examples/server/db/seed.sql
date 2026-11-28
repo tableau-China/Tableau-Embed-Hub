@@ -1,6 +1,6 @@
 -- 演示数据：与 v0.15.0 前端种子一致（6 用户 / 3 团队 / 10 条成员关系）
 -- 部门默认：admin 归「总部(ROOT)」，其余用户归「未分配(NA)」（部门由 002_departments.sql 初始化）
--- 所有账号的登录口令仍是共享的 password（见 server/src/config.ts 的 DEMO_PASSWORD）
+-- 所有账号的登录口令仍是共享的 password（见 examples/server/src/config.ts 的 DEMO_PASSWORD）
 
 begin;
 

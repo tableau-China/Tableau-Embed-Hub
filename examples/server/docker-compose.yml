@@ -1,12 +1,13 @@
-# PostgreSQL 一键部署（仅数据库层面，配合 server/ 身份后端使用）
+# PostgreSQL 一键部署（仅数据库层面，配合 examples/server 可选后端使用）
 #
 # 用途：让使用者不必本机装 Postgres.app，用 Docker 起一个即用数据库。
 #
 #   docker compose up -d          # 启动 Postgres（127.0.0.1:5432，库 jst_dw）
-#   pnpm db:migrate              # 建 core schema + 迁移
-#   pnpm db:seed                 # 写入演示数据（6 用户 / 3 团队 / 10 成员）
-#   pnpm dev:api                 # 起 API（127.0.0.1:3001）
-#   pnpm dev                     # 前端（127.0.0.1:5174）
+#   cd examples/server
+#   pnpm install
+#   pnpm migrate                 # 建 core schema + 迁移
+#   pnpm seed                    # 写入演示数据（6 用户 / 3 团队 / 10 成员）
+#   pnpm start                   # 起 API（127.0.0.1:3001）
 #
 # 端口冲突时改下面 ports 的主机侧端口，并同步改 .env 的 DATABASE_URL / API 的驱动串。
 services:

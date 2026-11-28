@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 顺序执行 server/db/migrations/*.sql，并用 core.schema_migrations 记录已应用版本。
+ * 顺序执行 examples/server/db/migrations/*.sql，并用 core.schema_migrations 记录已应用版本。
  * 用法：pnpm --filter @teh/server migrate
  */
 import { readFile, readdir } from 'node:fs/promises'

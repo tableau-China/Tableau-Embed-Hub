@@ -1,9 +1,9 @@
 {
-  "name": "@teh/server",
+  "name": "@tableau-embed-hub/example-server",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Tableau Embed Hub 身份底座后端（Fastify + PostgreSQL）",
+  "description": "Tableau Embed Hub 可选后端示例（Fastify + PostgreSQL，仅供需要真实数据库时使用）",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
@@ -22,5 +22,9 @@
     "@types/pg": "^8.15.6",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3"
+  },
+  "packageManager": "pnpm@12.9.1",
+  "engines": {
+    "node": ">=24 <25"
   }
 }

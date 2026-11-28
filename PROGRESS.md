@@ -11,8 +11,20 @@
 - **多机副本**：本仓库在**多台 Mac 上各有一份工作副本**（同一远端 `origin/main`，内容一致），各自的绝对路径不同。
   文档一律不写机器绝对路径：命令都在**仓库根目录**下执行即可；「上次是在哪台机器改的」这类信息对复现没有价值，
   写进文档只会让另一台机器上的人误以为目录失效（本节曾踩过这个坑，2026-10-11 订正）。
-- **版本记录**：每个版本的变更/问题/待办记入 **CHANGELOG.md**（含版本对照表）；版本号需与 package.json、侧边栏显示、PROGRESS.md 交叉核对（当前 **0.16.0**）。
+- **版本记录**：每个版本的变更/问题/待办记入 **CHANGELOG.md**（含版本对照表）；版本号需与 package.json、侧边栏显示、PROGRESS.md 交叉核对（当前 **0.17.0**）。
 - **项目更名**（2026-10-09）：`shadcn-admin-cn` → 仓库/包名 **`tableau-embed-hub`**、显示名 **`Tableau Embed Hub`**（主打「Tableau 嵌入可视化」，品牌唯一来源仍是 `src/config/app.ts`）。localStorage 前缀同步改为 `tableau-embed-hub`，旧 key 保留并由 `src/lib/storage-migration.ts` 一次性迁移；细节见 CHANGELOG.md 的 `0.13.0` / `0.13.1` 节。
+
+---
+
+## ✅ v0.17.0 — 开源纯前端结构：Mock API 默认 + PG 后端可选（2026-11-28）
+
+把项目调整为「克隆即跑」的开源前端模板：
+
+- **默认零后端**：新增 [src/lib/mock-api.ts](./src/lib/mock-api.ts)，在浏览器内模拟 `/api` 的登录、用户、团队、部门接口，数据存 localStorage；`pnpm dev` 不需要 PostgreSQL。
+- **可选后端**：原 `server/` 整体移动到 [examples/server](./examples/server)，不再属于根 pnpm workspace；需要真实数据库时按 [docs/backend-postgres.md](./docs/backend-postgres.md) 启动。
+- **文档**：README / README.en / `.env.example` 增加 `VITE_API_MODE=mock|http` 说明；PG schema、API 契约与迁移步骤集中到 [docs/backend-postgres.md](./docs/backend-postgres.md)。
+- **预算**：总 JS gzip 600 → 603 KB（Mock API 懒加载 chunk 约 4 KB；首屏预算 262 KB 不变，Mock 不进首屏）。
+- **验证**：Mock 模式下 `check:filters` 7/7、`check:permissions` 15/15、`check:team-routes` 16/16、`check:account` 8/8 全通过。
 
 ---
 

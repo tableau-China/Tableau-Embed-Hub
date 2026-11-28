@@ -6,12 +6,13 @@ import { STORAGE_PREFIX } from '@/lib/storage-migration'
 /**
  * 组织数据 store：Users(用户，全局，位于 Team 之上) ⇄ TeamMember(成员/岗位) ⇄ Teams(团队)
  *
- * v0.16 起数据来自服务端（server/ + PostgreSQL），这里只做**读缓存**：
+ * 默认数据来自浏览器内 Mock API（`src/lib/mock-api.ts`，localStorage 持久化）；
+ * 设置 `VITE_API_MODE=http` 时改为请求真实后端（`examples/server` 是可选参考实现）：
  *   - `bootstrap()` 在应用启动时拉 `GET /api/org`；
  *   - 写操作调用 API，成功后重新拉取快照；
- *   - `activeTeamId` 仍是**浏览器本地偏好**（按用户记在 localStorage），不写数据库。
+ *   - `activeTeamId` 仍是**浏览器本地偏好**（按用户记在 localStorage）。
  *
- * 登录仍是演示语义：服务端所有账号共用口令 `password`，会话用 HttpOnly Cookie 保持。
+ * 登录仍是演示语义：所有账号共用口令 `password`；HTTP 模式下由可选后端发 HttpOnly Cookie。
  */
 
 /* ============================== 类型 ============================== */

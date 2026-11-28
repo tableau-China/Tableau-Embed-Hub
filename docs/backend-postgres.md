@@ -1,11 +1,11 @@
-# 用户 / 团队后端化路线（PostgreSQL）
+# 可选的 PostgreSQL 后端参考（用户 / 团队 / 部门）
 
-> 状态：**已实施**（用户 / 团队 / 成员 / 会话四张表；登录仍是共享演示口令）。运行说明见 `server/README.md`。
+> 状态：**可选示例，默认不参与前端运行**。前端默认使用浏览器内 Mock API（`src/lib/mock-api.ts`）；如需真实 PostgreSQL，参考 `examples/server/`。
 > 范围：只做**用户、团队、成员关系、登录会话**；聚水潭同步、Tableau、权限矩阵持久化不在本轮。
 
 ## 1. 结论
 
-采用 **同仓库新增 Node/TypeScript 后端（Fastify）+ 本机 PostgreSQL**，把 `tableau-embed-hub`
+采用 **独立可选的 Node/TypeScript 后端（Fastify）+ 本机 PostgreSQL**，把 `tableau-embed-hub`
 的 `users / teams / team_members` 从前端种子数据迁到数据库；登录改为**服务端口令校验 + HttpOnly 会话 Cookie**。
 前端的 Zustand `org-store` 保留为**读缓存**，初始化从 `GET /api/org` 灌入，写操作改调 API 后刷新缓存。
 
@@ -15,7 +15,7 @@
 
 | 项 | 事实 |
 |---|---|
-| 前端 | `tableau-embed-hub` v0.16.0，React 19 + TanStack Router + Zustand，纯前端 SPA |
+| 前端 | `tableau-embed-hub` v0.17.0，React 19 + TanStack Router + Zustand，纯前端 SPA |
 | 组织数据 | `src/stores/org-store.ts`：6 个用户、3 个团队、10 条成员关系，持久化在 localStorage（key `tableau-embed-hub:org`） |
 | 登录 | `src/lib/auth.ts` 共享演示口令 `password`；`src/lib/session.ts` 把 `userId` 写进 sessionStorage；`__root.tsx` 据此做路由守卫 |
 | 权限 | `permission-store` 的「角色 × 页面」矩阵也在 localStorage；服务端目前不参与鉴权 |
@@ -59,7 +59,7 @@ PostgreSQL 18
        └─ schema jst    ← 后续：聚水潭同步数据
 ```
 
-开发期两个进程：`pnpm dev`（前端，5174）+ `pnpm dev:api`（后端，3001）。
+默认只需要 `pnpm dev`（前端，5174）；接真实后端时另起 `examples/server`（3001）。
 Vite 把 `/api` 代理到 3001，Cookie 同源，不需要 CORS。
 
 ## 5. 数据库设计（`core` schema）

@@ -19,7 +19,7 @@ export async function loginAs(cdp, username = 'admin', password = 'password') {
   if (Number(status) !== 200) {
     throw new Error(
       `以「${username}」登录失败：POST /api/auth/login 返回 ${status}。` +
-        '请确认身份后端已启动（pnpm dev:api，127.0.0.1:3001）且 preview 配置了 /api 反代。',
+        '请确认前端已加载浏览器 Mock API（VITE_API_MODE 默认 mock），或真实后端已启动（examples/server）。',
     )
   }
 }

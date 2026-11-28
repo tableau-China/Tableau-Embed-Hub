@@ -1,30 +1,32 @@
-# 身份后端（Fastify + PostgreSQL）
+# 可选身份后端（Fastify + PostgreSQL 参考实现）
 
-用户、团队、成员关系与登录会话的服务端实现，对应前端 `tableau-embed-hub`。
-完整设计与取舍见 [docs/backend-identity-plan.md](../docs/backend-identity-plan.md)。
+可选的真实后端示例：用户、团队、成员关系、部门与登录会话的 Fastify + PostgreSQL 实现。
+**前端默认不依赖本目录**（默认走 `src/lib/mock-api.ts` 的浏览器 Mock API）；只有需要真实数据库时才启动本示例。完整设计见 [docs/backend-postgres.md](../../docs/backend-postgres.md)。
 
-> 💡 **不想手动装 PostgreSQL？** 本仓库提供 `docker-compose.yml` 与
-> [docs/pg-quickstart.md](../docs/pg-quickstart.md)：`docker compose up -d` 起库后
-> `pnpm db:migrate && pnpm db:seed` 即可，无需本机 Postgres.app。
+> 💡 **不想手动装 PostgreSQL？** 本目录提供 `docker-compose.yml` 与
+> [pg-quickstart.md](./pg-quickstart.md)：`docker compose up -d` 起库后运行迁移/种子即可。
 
 ## 本地运行
 
 ```bash
-# 1) 建库（只需一次）
+cd examples/server
+pnpm install
+
+# 1) 建库（只需一次；也可用本目录 docker compose）
 createdb -h 127.0.0.1 -U apple jst_dw
 
 # 2) 迁移 + 演示数据
-pnpm db:migrate
-pnpm db:seed
+pnpm migrate
+pnpm seed
 
 # 3) 启动 API（默认 127.0.0.1:3001）
-pnpm dev:api
+pnpm start
 ```
 
-前端另开一个终端：
+前端另开一个终端，在仓库根目录：
 
 ```bash
-pnpm dev   # http://127.0.0.1:5174
+VITE_API_MODE=http pnpm dev   # http://127.0.0.1:5174
 ```
 
 Vite 会把 `/api` 代理到 `http://127.0.0.1:3001`，Cookie 同源下发，不需要 CORS。
@@ -39,7 +41,7 @@ Vite 会把 `/api` 代理到 `http://127.0.0.1:3001`，Cookie 同源下发，不
 | `DEMO_PASSWORD` | `password` | 演示阶段共享登录口令 |
 | `NODE_ENV` | 未设置 | 生产设为 `production` 时 Cookie 带 `Secure` |
 
-复制 `.env.example` 为 `.env` 可覆盖；不建 `.env` 时以上默认值即可跑通。
+复制 `.env.example` 为 `.env` 可覆盖（`.env.example.pg` 是配合 docker compose 的版本）；不建 `.env` 时以上默认值即可跑通。
 
 ## 数据表（`core` schema）
 

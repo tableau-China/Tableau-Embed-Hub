@@ -973,7 +973,7 @@
     "styleDefault": "默认",
     "styleUsesHero": "使用宣传图片",
     "pageNoteTitle": "此登录关卡使用服务端会话",
-    "pageNote": "登录由服务端校验（当前仍为共享演示口令 password），会话保存在 HttpOnly Cookie 中，用户与团队数据来自 PostgreSQL。接真实口令时替换 server/ 的登录逻辑——见 docs/backend-identity-plan.md。",
+    "pageNote": "登录由浏览器内 Mock API 校验（当前仍为共享演示口令 password），会话保存在浏览器会话中；默认不需要 PostgreSQL。接真实后端时设置 VITE_API_MODE=http，见 docs/backend-postgres.md。",
     "preview": "打开预览",
     "heroTitle": "宣传图片",
     "heroSubtitle": "供分栏和全屏布局使用。留空则使用内置图片。",

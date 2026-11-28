@@ -6,6 +6,7 @@
 
 | 版本 | package.json | 侧边栏显示 | PROGRESS.md | CHANGELOG 条目 | 日期 |
 | --- | --- | --- | --- | --- | --- |
+| 0.17.0 | ✅ `0.17.0` | ✅ `v0.17.0`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0170---2026-11-28) | 2026-11-28 |
 | 0.16.0 | ✅ `0.16.0` | ✅ `v0.16.0`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0160---2026-11-27) | 2026-11-27 |
 | 0.15.0 | ✅ `0.15.0` | ✅ `v0.15.0`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0150---2026-11-08) | 2026-11-08 |
 | 0.14.8 | ✅ `0.14.8` | ✅ `v0.14.8`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0148---2026-10-23) | 2026-10-23 |
@@ -48,6 +49,25 @@
 > 📌 **0.13.1 的范围**：把 2026-10-09 与 2026-10-11 两条「未发布」内容线**一起收口**（TS 7 dev 刷新、README 排版重做、
 > 登录框「纸上语言」换装），并补上 README 宣传向重构、页面截图、`@/` 别名修复与文档绝对路径订正。
 
+## [0.17.0] - 2026-11-28
+
+### Changed（开源结构）
+
+- **默认纯前端运行**：新增浏览器内 Mock API（`src/lib/mock-api.ts`），覆盖登录、组织快照、用户/团队/部门全部接口，数据保存到 localStorage；`pnpm dev` 不再需要 PostgreSQL 或后端。
+- **可选后端独立**：原 `server/` 整体移动到 `examples/server/`，移出根 pnpm workspace，不再提供根目录 `dev:api` / `db:migrate` / `db:seed` 脚本；需要真实数据库时按 `examples/server/README.md` 单独安装启动。
+- **配置**：新增 `VITE_API_MODE=mock|http`（默认 mock）；真实后端模式由 Vite 继续代理 `/api` 到 `127.0.0.1:3001`。
+- **文档**：新增/整理 `docs/backend-postgres.md`（表结构、API 契约、迁移步骤与安全边界），README/README.en 与 `.env.example` 同步说明纯前端默认值与可选后端。
+- **体积预算**：总 JS gzip 600 → 603 KB（Mock API 懒加载 chunk 约 4 KB；首屏预算 262 KB 不变）。
+
+### 验证
+
+`pnpm install --frozen-lockfile`、`pnpm build`、`pnpm typecheck`、`pnpm test`（144 passed）通过；
+`check:i18n` / `check:i18n:keys` / `check:routes` 通过；
+`check:filters` 7/7、`check:permissions` 15/15、`check:team-routes` 16/16、`check:account` 8/8、`check:login` 8/8 通过；
+`examples/server` 独立 `pnpm typecheck` 与 `/api/health` 冒烟通过。
+
+---
+
 ## [0.16.0] - 2026-11-27
 
 ### Added
@@ -56,7 +76,7 @@
   用户默认归属「未分配(NA)」，部门管理员可只读查看本部门及下级，系统管理员可建/改/移/停用/删除/分配。
   同步落地 `/departments` 页面、用户页「部门」列与用户表单部门下拉、三语文案与权限目录 `page.departments`。
 - **身份底座切到 PostgreSQL**：`server/` 提供 Fastify + PostgreSQL 的用户/团队/成员/会话接口，
-  前端通过 `/api` 读取真实数据（对应 `docs/backend-identity-plan.md`）。
+  前端通过 `/api` 读取真实数据（设计文档现为 `docs/backend-postgres.md`）。
 - **PWA 更新提示**：`pwa-update-notifier` 独立组件，生产环境挂载，发现新版本时提示刷新。
 
 ### Changed

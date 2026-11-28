@@ -1,7 +1,7 @@
 # 部门（Department）
 
 > 同步自 order-center 的「部门」功能（原设计见 `order-center/docs/部门-设计方案.md`，2026-11-27）。
-> 本仓库后端是 Fastify + PostgreSQL，原项目是 Spring Boot，因此接口与仓储按本仓库栈重写，口径保持一致。
+> 本仓库默认是纯前端：部门数据由浏览器内 Mock API（`src/lib/mock-api.ts`）提供；`examples/server/` 提供可选的 Fastify + PostgreSQL 参考实现，口径与 order-center 保持一致。
 
 ## 目标
 
@@ -64,10 +64,10 @@ core.department_closure (
 
 ## 迁移
 
-`server/db/migrations/002_departments.sql` 幂等：
+`examples/server/db/migrations/002_departments.sql` 幂等：
 
 1. 建 `core.departments` / `core.department_closure`；
 2. 播种 `ROOT`（总部）与 `NA`（未分配）及闭包边；
 3. 给 `core.users` 加 `department_id`，回填 NA 后收紧为 `NOT NULL`。
 
-`server/db/seed.sql` 的演示用户默认：`admin` 归总部，其余用户归未分配。
+`examples/server/db/seed.sql` 的演示用户默认：`admin` 归总部，其余用户归未分配。

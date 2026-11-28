@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml/badge.svg)](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-0.16.0-informational.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.17.0-informational.svg)](./CHANGELOG.md)
 [![React 19](https://img.shields.io/badge/React-19-087ea4.svg)](https://react.dev)
 [![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178c6.svg)](https://www.typescriptlang.org)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8.svg)](https://tailwindcss.com)
@@ -17,6 +17,7 @@
 开源的**多团队管理后台 + Tableau 嵌入可视化起点**：团队作用域路由（`/t/{slug}/...`）、页面级权限、
 中文默认的三语界面、标准数据表、命令面板、zod 表单契约、国内账号流、登录页模板、SMTP 配置、AI 对话页、部署样例全部已接线，克隆下来就能改成你自己的东西。
 基于 shadcn/ui + Tailwind CSS v4 + Radix UI + TanStack **从零构建** —— 不是别的模板的 fork。
+默认是**纯前端演示版**：用户、团队与部门数据保存在浏览器 localStorage，不需要 PostgreSQL；需要真实数据库时可选用 `examples/server` 的 Fastify + PostgreSQL 参考实现。
 
 ### 核心设计一览
 
@@ -62,7 +63,7 @@
 
 ## 快速开始
 
-三步，**零配置** —— Tableau 演示站点什么都不填也能看到完整界面；用户与团队数据自 v0.16 起来自本机 PostgreSQL（见下方“身份后端”）。
+三步，**零配置** —— Tableau 演示站点什么都不填也能看到完整界面；用户、团队与部门数据默认存在浏览器 localStorage（内置 Mock API），**不需要 PostgreSQL、不需要后端**。
 
 ```bash
 # 1) 克隆并安装 —— Node.js 24 + pnpm 12.9.1（`packageManager` 已锁定，CI 用同一版本）
@@ -79,26 +80,31 @@ pnpm dev            # → http://127.0.0.1:5174
 | 你会看到 | 为什么是这样 |
 | --- | --- |
 | 先登录，再进工作台 | 用 `admin` / `password` 登录；登录后 `/` 跳到当前团队的 `/t/acme_hq` |
-| 用户/团队来自 PostgreSQL | 服务端 `server/` 提供真实的用户、团队与成员关系；不再是 localStorage 种子数据 |
+| 用户/团队/部门来自浏览器 Mock | 默认无需数据库；数据保存在 localStorage，刷新保留，清空站点数据后回到内置演示数据 |
 | 侧边栏 **General / AI / Settings / Config** 四个分组 | 工作台与 Favorites、Recents、Workbooks、Views 都在 General 下 |
 | **真实嵌入的 Tableau 视图** | 不配 `.env` 时走内置**演示站点 + 演示凭据** |
 | AI 页能逐字**流式输出** | 走内置**演示 provider**：本地流式输出，不发任何网络请求 |
 | 三个演示团队可随时切换 | `acme_hq` / `acme_analytics` / `acme_data_platform`，团队身份就在 URL 里（`/t/{slug}`） |
 
-### 身份后端（用户 / 团队）
+### 可选：真实身份后端（PostgreSQL）
 
-v0.16 起 `users / teams / team_members / sessions` 落在本机 PostgreSQL，前端通过 `/api` 读取。
-首次运行需要建库并启动 API：
+本仓库默认是**纯前端**演示版，用户、团队、部门数据由浏览器内 Mock API 管理，`pnpm dev` 即可运行。
+如果你需要真实数据库、跨设备共享或多用户并发，仓库提供了可选的 Fastify + PostgreSQL 参考实现：
 
 ```bash
+cd examples/server
+pnpm install
 createdb -h 127.0.0.1 -U apple jst_dw
-pnpm db:migrate && pnpm db:seed
-pnpm dev:api          # 另一个终端，127.0.0.1:3001
+pnpm migrate && pnpm seed
+pnpm start          # API → 127.0.0.1:3001
+
+# 回到仓库根目录，用真实后端模式启动前端
+VITE_API_MODE=http pnpm dev
 ```
 
-详细说明（表结构、接口、权限边界）见 [server/README.md](./server/README.md) 与
-[docs/backend-identity-plan.md](./docs/backend-identity-plan.md)。当前登录仍是**共享演示口令**，
-只监听本机；对外访问前必须补真实口令、HTTPS 与 CSRF。
+参考实现见 [examples/server/README.md](./examples/server/README.md)，表结构、接口契约与迁移步骤见
+[docs/backend-postgres.md](./docs/backend-postgres.md)。当前示例仍是**共享演示口令**、只监听本机；
+对外访问前必须补真实口令、HTTPS 与 CSRF。
 
 > 想知道现在用的是演示值还是你自己的值？打开应用内 **`/help` → 环境自检**，它逐项告诉你。
 

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml/badge.svg)](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-0.16.0-informational.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.17.0-informational.svg)](./CHANGELOG.md)
 [![React 19](https://img.shields.io/badge/React-19-087ea4.svg)](https://react.dev)
 [![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178c6.svg)](https://www.typescriptlang.org)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8.svg)](https://tailwindcss.com)
@@ -18,6 +18,7 @@ An open-source **multi-team admin console plus a Tableau embedding starting poin
 (`/t/{slug}/...`), page-level permissions, a login-page template, SMTP configuration, an AI assistant page
 and a deploy sample are all wired up — clone it and make it yours. Built **from scratch** on
 shadcn/ui + Tailwind CSS v4 + Radix UI + TanStack — not a fork of another template.
+The default is a **front-end-only demo**: user, team and department data live in browser localStorage, with no PostgreSQL required; an optional Fastify + PostgreSQL reference implementation lives in `examples/server`.
 
 ### Core design overview
 
@@ -92,7 +93,8 @@ pnpm dev            # → http://127.0.0.1:5174
 
 | What you see | Why |
 | --- | --- |
-| The workspace, straight in — **no login** | `/` redirects to the current team's `/t/acme_hq` (demo data: the Admin user, default team Acme HQ) |
+| Sign in with `admin` / `password` | `/` redirects to the current team's `/t/acme_hq` after login (demo data: the Admin user, default team Acme HQ) |
+| User / team / department data from the browser Mock API | No database or backend needed; data is stored in localStorage and resets to the built-in demo data when cleared |
 | Sidebar groups **General / AI / Settings / Config** | Dashboard plus Favorites, Recents, Workbooks and Views all live under General |
 | **A real embedded Tableau view** | With no `.env` it uses the built-in **demo site + demo credentials** |
 | The AI page **streaming** a reply | Built-in **demo provider**: streams locally, makes no network requests |
@@ -100,6 +102,23 @@ pnpm dev            # → http://127.0.0.1:5174
 
 > Want to know whether you are on the demo values or your own? Open **`/help` → environment check**
 > inside the app — it reports each one.
+
+### Optional: real identity backend (PostgreSQL)
+
+The default is a **front-end-only** demo: users, teams and departments are managed by an in-browser Mock API. If you need a real database, cross-device sharing or multi-user concurrency, the repo ships an optional Fastify + PostgreSQL reference implementation:
+
+```bash
+cd examples/server
+pnpm install
+createdb -h 127.0.0.1 -U apple jst_dw
+pnpm migrate && pnpm seed
+pnpm start          # API → 127.0.0.1:3001
+
+# Back in the repo root, run the frontend in real-backend mode
+VITE_API_MODE=http pnpm dev
+```
+
+See [examples/server/README.md](./examples/server/README.md) and [docs/backend-postgres.md](./docs/backend-postgres.md) (Chinese) for the schema, API contract and migration steps.
 
 **Where to go next**
 

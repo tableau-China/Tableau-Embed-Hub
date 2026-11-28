@@ -1,7 +1,7 @@
 import { api } from '@/lib/api-client'
 import type { OrgUser } from '@/stores/org-store'
 
-/** 部门（同步自 order-center 的 department 功能，接口见 server/src/routes/departments.ts） */
+/** 部门（同步自 order-center 的 department 功能，接口默认由 src/lib/mock-api.ts 模拟，真实实现见 examples/server/src/routes/departments.ts） */
 export interface DepartmentRow {
   id: number
   /** 直接父部门（由闭包表 depth=1 推导）；根为 null */

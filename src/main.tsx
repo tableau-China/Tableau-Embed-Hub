@@ -2,7 +2,6 @@
 // 模块被求值之前跑完 —— zustand persist 在模块加载时就 hydrate，晚一步读到的就是空数据。
 // 该模块自身带副作用，理由与取舍见 src/lib/storage-migration.ts。ESM 依赖按声明顺序求值。
 import '@/lib/storage-migration'
-
 import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -33,10 +32,6 @@ const router = createRouter({
 /** 生产构建默认启用 SW；开发期调试 PWA 时设 VITE_PWA_DEV=1（见 vite.config.ts）。 */
 const PWA_ENABLED = import.meta.env.PROD || import.meta.env.VITE_PWA_DEV === '1'
 
-// 兜住不在 React 渲染路径上的异常（事件回调 / 异步 promise / 第三方脚本）
-installGlobalErrorReporting()
-applyStoredDensity()
-
 /** DevTools 仅在开发构建懒加载（生产 bundle 不包含） */
 const ReactQueryDevtools = import.meta.env.DEV
   ? lazy(() =>
@@ -52,28 +47,43 @@ declare module '@tanstack/react-router' {
   }
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider
-        attribute="class"
-        defaultTheme="system"
-        enableSystem
-        disableTransitionOnChange
-      >
-        <TooltipProvider delayDuration={0}>
-          <AppErrorBoundary>
-            <RouterProvider router={router} />
-          </AppErrorBoundary>
-          <Toaster />
-          {PWA_ENABLED && <PwaUpdateNotifier />}
-        </TooltipProvider>
-        {ReactQueryDevtools ? (
-          <Suspense fallback={null}>
-            <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-left" />
-          </Suspense>
-        ) : null}
-      </ThemeProvider>
-    </QueryClientProvider>
-  </StrictMode>,
-)
+async function bootstrap() {
+  // 默认纯前端模式：登录/用户/团队/部门数据全部走浏览器内 Mock API。
+  // 用动态 import，避免 Mock 实现进入首屏静态 chunk；接入真实后端时设置 VITE_API_MODE=http。
+  if (import.meta.env.VITE_API_MODE !== 'http') {
+    const { installMockApi } = await import('@/lib/mock-api')
+    installMockApi()
+  }
+
+  // 兜住不在 React 渲染路径上的异常（事件回调 / 异步 promise / 第三方脚本）
+  installGlobalErrorReporting()
+  applyStoredDensity()
+
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <TooltipProvider delayDuration={0}>
+            <AppErrorBoundary>
+              <RouterProvider router={router} />
+            </AppErrorBoundary>
+            <Toaster />
+            {PWA_ENABLED && <PwaUpdateNotifier />}
+          </TooltipProvider>
+          {ReactQueryDevtools ? (
+            <Suspense fallback={null}>
+              <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-left" />
+            </Suspense>
+          ) : null}
+        </ThemeProvider>
+      </QueryClientProvider>
+    </StrictMode>,
+  )
+}
+
+void bootstrap()

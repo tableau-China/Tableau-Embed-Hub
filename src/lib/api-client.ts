@@ -1,8 +1,9 @@
 /**
  * 浏览器侧的 API 客户端。
  *
- * 所有请求都带 `credentials: 'include'`：会话是服务端下发的 HttpOnly Cookie，
- * 前端不读、不存 token。开发期由 Vite 把 `/api` 代理到 127.0.0.1:3001（同源，Cookie 可用）。
+ * 默认 `VITE_API_MODE=mock`：请求会被 `src/lib/mock-api.ts` 在浏览器内接管，数据存 localStorage，
+ * 无需 PostgreSQL/后端。设为 `VITE_API_MODE=http` 时，请求带 `credentials: 'include'` 走真实后端
+ * （会话为服务端 HttpOnly Cookie，前端不读、不存 token）。开发期由 Vite 把 `/api` 代理到 127.0.0.1:3001。
  */
 export class ApiRequestError extends Error {
   readonly status: number

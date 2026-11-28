@@ -1,9 +1,7 @@
 # PostgreSQL 身份后端 · 一键部署（本机）
 
-本分支（`feature/pg-backend`）在 v0.16 身份后端的基础上只做**部署简化**，不动业务代码。
-目标：**不必手动装 Postgres.app**，一条命令起库，再跑迁移/种子即可。
-
-> 想「零数据库、纯前端」的版本，请用 `main` 分支（不需要本文档）。
+本目录是**可选后端示例**：默认的纯前端版本不需要 PostgreSQL（数据走浏览器 Mock API）。
+本文只针对「需要真实数据库」的场景：**不必手动装 Postgres.app**，一条命令起库，再跑迁移/种子即可。
 
 ## 前置
 
@@ -13,20 +11,23 @@
 ## 三步启动
 
 ```bash
-# 0) 安装依赖
+# 0) 进入示例目录并安装依赖
+cd examples/server
 pnpm install
 
 # 1) 起数据库（127.0.0.1:5432，库 jst_dw，用户 teh）
 docker compose up -d
 
 # 2) 建表 + 演示数据（首次即可；幂等，可重复跑）
-cp deploy/env.pg.example server/.env      # 用 compose 的连接串
-pnpm db:migrate
-pnpm db:seed
+cp .env.example.pg .env                   # 用 compose 的连接串
+pnpm migrate
+pnpm seed
 
-# 3) 起后端 + 前端（两个终端）
-pnpm dev:api      # API → http://127.0.0.1:3001
-pnpm dev          # 前端 → http://127.0.0.1:5174
+# 3) 起后端（终端 A）
+pnpm start        # API → http://127.0.0.1:3001
+
+# 4) 起前端（终端 B，仓库根目录）
+VITE_API_MODE=http pnpm dev   # 前端 → http://127.0.0.1:5174
 ```
 
 打开 http://127.0.0.1:5174 ，用演示账号登录（默认共享口令 `password`，如 `admin`）。
@@ -39,24 +40,24 @@ pnpm dev          # 前端 → http://127.0.0.1:5174
 | 停库（保留数据） | `docker compose stop` |
 | 停库并删数据卷（干净重来） | `docker compose down -v` |
 | 进 psql | `docker exec -it teh-postgres psql -U teh -d jst_dw` |
-| 重跑迁移/种子 | `pnpm db:migrate && pnpm db:seed` |
+| 重跑迁移/种子 | `pnpm migrate && pnpm seed` |
 
 ## 端口冲突
 
 若本机已有 Postgres 占用 5432：
 
 1. 改 `docker-compose.yml` 的 `ports` 为 `"127.0.0.1:5433:5432"`；
-2. 改 `server/.env` 的 `DATABASE_URL` 端口为 5433。
+2. 改 `examples/server/.env` 的 `DATABASE_URL` 端口为 5433。
 
 ## 换成自己的数据库
 
-不使用 Docker 时，只需把 `server/.env` 的 `DATABASE_URL` 指向任意 PostgreSQL 18 实例：
+不使用 Docker 时，只需把 `examples/server/.env` 的 `DATABASE_URL` 指向任意 PostgreSQL 18 实例：
 
 ```bash
 DATABASE_URL=postgres://<user>:<password>@<host>:5432/<dbname>
 ```
 
-然后 `pnpm db:migrate && pnpm db:seed` 即可（`pnpm db:migrate` 会自动建 `core` schema）。
+然后 `pnpm migrate && pnpm seed` 即可（`pnpm migrate` 会自动建 `core` schema）。
 
 ## 安全边界（务必阅读）
 

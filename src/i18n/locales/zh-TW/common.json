@@ -973,7 +973,7 @@
     "styleDefault": "預設",
     "styleUsesHero": "使用宣傳圖片",
     "pageNoteTitle": "此登入關卡使用伺服器工作階段",
-    "pageNote": "登入由伺服器驗證（目前仍為共用示範密碼 password），工作階段保存在 HttpOnly Cookie 中，使用者與團隊資料來自 PostgreSQL。接真實密碼時替換 server/ 的登入邏輯——見 docs/backend-identity-plan.md。",
+    "pageNote": "登入由瀏覽器內 Mock API 驗證（目前仍為共用示範密碼 password），工作階段保存在瀏覽器會話中；預設不需要 PostgreSQL。接真實後端時設定 VITE_API_MODE=http，見 docs/backend-postgres.md。",
     "preview": "開啟預覽",
     "heroTitle": "宣傳圖片",
     "heroSubtitle": "供分欄和全螢幕版面使用。留空則使用內建圖片。",

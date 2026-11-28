@@ -1,6 +1,6 @@
 -- 身份底座：用户 / 团队 / 成员关系 / 会话
 -- 库：jst_dw    schema：core
--- 说明见 docs/backend-identity-plan.md
+-- 说明见 docs/backend-postgres.md
 
 create schema if not exists core;
 

@@ -973,7 +973,7 @@
     "styleDefault": "Default",
     "styleUsesHero": "Uses the promotional image",
     "pageNoteTitle": "This gate uses a server session",
-    "pageNote": "Sign-in is verified by the Node server (still the shared demo password), and the session is an HttpOnly cookie. Users and teams live in PostgreSQL. Replace the server login logic when adding real passwords — see docs/backend-identity-plan.md.",
+    "pageNote": "Sign-in is verified by the in-browser Mock API (still the shared demo password). No PostgreSQL is required by default. Set VITE_API_MODE=http and see docs/backend-postgres.md when wiring a real backend.",
     "preview": "Open preview",
     "heroTitle": "Promotional image",
     "heroSubtitle": "Used by the split and fullscreen layouts. Leave empty to use the built-in image.",

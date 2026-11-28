@@ -32,8 +32,11 @@ import { gzipSync } from 'node:zlib'
  * 2026-11-14 由 550 调至 600：新增「K 线图」页引入 lightweight-charts 5.x（canvas 蜡烛图），
  * 懒加载 chunk 约 56 KB gzip。这是该页唯一的必要依赖，且不进首屏（首屏预算 260 KB 未动）；
  * 选它而非 recharts / @tanstack/charts 的原因见 `src/features/stock/components/candlestick-chart.tsx`。
+ *
+ * 2026-11-28 由 600 调至 603：纯前端开源结构新增浏览器 Mock API（`src/lib/mock-api.ts`），
+ * 懒加载 chunk 约 4 KB gzip；首屏预算仍保持 262 KB（Mock 不进首屏）。
  */
-const MAX_TOTAL_GZIP_KB = 600
+const MAX_TOTAL_GZIP_KB = 603
 /** 单文件 raw 预算（MB）——只降不升 */
 const MAX_FILE_RAW_MB = 2.0
 /** 首屏静态 JS gzip 预算（KB）——只降不升；v0.10.0 代码分割后基线约 218 KB

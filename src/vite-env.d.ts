@@ -56,6 +56,9 @@ interface ImportMetaEnv {
    */
   readonly VITE_ERROR_REPORT_URL?: string
 
+  /** API 模式：默认 mock（浏览器 localStorage）；设为 `http` 时走真实后端（见 examples/server）。 */
+  readonly VITE_API_MODE?: 'mock' | 'http'
+
   /** 开发期启用 PWA/SW 调试（生产构建恒启用）；只在 vite.config.ts 的 devOptions 使用。 */
   readonly VITE_PWA_DEV?: string
 }
