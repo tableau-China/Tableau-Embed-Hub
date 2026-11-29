@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml/badge.svg)](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-0.17.0-informational.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.17.1-informational.svg)](./CHANGELOG.md)
 [![React 19](https://img.shields.io/badge/React-19-087ea4.svg)](https://react.dev)
 [![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178c6.svg)](https://www.typescriptlang.org)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8.svg)](https://tailwindcss.com)
@@ -47,7 +47,7 @@
 
 ### 实际效果
 
-![多团队工作台：左侧 General / AI / Settings / Config 四组导航，右侧是当前团队的快捷入口、待处理事项与团队概览](docs/images/dashboard.png)
+![多团队工作台：左侧 General / AI / Settings / Config 四组导航，右侧是当前团队的四张指标卡、快捷入口、待处理事项与岗位分布环图；右上角 info 图标说明可视化用到的工具](docs/images/dashboard.png)
 
 **当前状态**：Phase 0–4 已完成 —— 脚手架与 TS 7 工具链、多团队工作区、Tableau 嵌入与站点管理页、
 页面级权限、系统配置、AI 起点、部署样例。界面语言 **默认 zh-CN**（另含 zh-TW / en-US，右上角可切换）。

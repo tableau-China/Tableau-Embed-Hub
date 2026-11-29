@@ -35,8 +35,16 @@ export interface DepartmentResult {
   department: DepartmentRow
 }
 
+export interface DepartmentUser extends OrgUser {
+  /** 是否该部门的部门管理员（列表置顶并显示图标） */
+  isAdmin?: boolean
+}
+
 export interface DepartmentUsersResult {
-  users: OrgUser[]
+  users: DepartmentUser[]
+  total: number
+  page: number
+  page_size: number
 }
 
 export function fetchDepartments(): Promise<DepartmentListResult> {
@@ -48,6 +56,7 @@ export function createDepartment(payload: {
   code: string
   name: string
   description?: string
+  adminUserId?: number | null
 }): Promise<DepartmentResult> {
   return api.post<DepartmentResult>('/api/departments', payload)
 }
@@ -72,8 +81,24 @@ export function deleteDepartment(id: number): Promise<void> {
   return api.delete<void>(`/api/departments/${id}`)
 }
 
-export function fetchDepartmentUsers(id: number): Promise<DepartmentUsersResult> {
-  return api.get<DepartmentUsersResult>(`/api/departments/${id}/users`)
+export function fetchDepartmentUsers(
+  id: number,
+  page = 1,
+  pageSize = 10,
+): Promise<DepartmentUsersResult> {
+  return api.get<DepartmentUsersResult>(
+    `/api/departments/${id}/users?page=${page}&pageSize=${pageSize}`,
+  )
+}
+
+/** 批量操作用户：action = status（status=active/disabled）| freeze | department（departmentId） */
+export function bulkUpdateDepartmentUsers(payload: {
+  userIds: number[]
+  action: 'status' | 'freeze' | 'department'
+  status?: 'active' | 'disabled'
+  departmentId?: number
+}): Promise<{ ok: boolean; updated: number }> {
+  return api.post<{ ok: boolean; updated: number }>('/api/departments/bulk-users', payload)
 }
 
 export function assignUserDepartment(

@@ -1,6 +1,6 @@
 # Tableau Embed Hub 项目进度（PROGRESS）
 
-> 更新于 2026-11-27 ｜ **本文档一切命令与路径均以「仓库根目录」为基准**（本仓库在多台 Mac 上各有一份工作副本，
+> 更新于 2026-11-29 ｜ **本文档一切命令与路径均以「仓库根目录」为基准**（本仓库在多台 Mac 上各有一份工作副本，
 > 各自绝对路径不同，一律不入库、不写进文档 —— 换机器时照抄这里的命令不会失效）。
 
 ## 项目概况
@@ -11,8 +11,23 @@
 - **多机副本**：本仓库在**多台 Mac 上各有一份工作副本**（同一远端 `origin/main`，内容一致），各自的绝对路径不同。
   文档一律不写机器绝对路径：命令都在**仓库根目录**下执行即可；「上次是在哪台机器改的」这类信息对复现没有价值，
   写进文档只会让另一台机器上的人误以为目录失效（本节曾踩过这个坑，2026-10-11 订正）。
-- **版本记录**：每个版本的变更/问题/待办记入 **CHANGELOG.md**（含版本对照表）；版本号需与 package.json、侧边栏显示、PROGRESS.md 交叉核对（当前 **0.17.0**）。
+- **版本记录**：每个版本的变更/问题/待办记入 **CHANGELOG.md**（含版本对照表）；版本号需与 package.json、侧边栏显示、PROGRESS.md 交叉核对（当前 **0.17.1**）。
 - **项目更名**（2026-10-09）：`shadcn-admin-cn` → 仓库/包名 **`tableau-embed-hub`**、显示名 **`Tableau Embed Hub`**（主打「Tableau 嵌入可视化」，品牌唯一来源仍是 `src/config/app.ts`）。localStorage 前缀同步改为 `tableau-embed-hub`，旧 key 保留并由 `src/lib/storage-migration.ts` 一次性迁移；细节见 CHANGELOG.md 的 `0.13.0` / `0.13.1` 节。
+
+---
+
+## ✅ v0.17.1 — 导航重组、首页视觉与模板体验收口（2026-11-29）
+
+- **导航**：设置分组按「团队 → 用户 → 部门 → 权限」排序；Tableau 折叠菜单纳入工作簿、视图、站点用户、定时任务；股票行情 / K 线图放入「可视化 Demo」折叠菜单。
+- **首页**：默认标题「仪表板」统一改为「首页」；新增指标总览、岗位分布环图与可视化说明弹层，README 截图同步更新。
+- **Tableau 体验**：收藏 / 最近访问首次进入默认展示三个演示视图；每日交易明细改用公共 DataTable 分页。
+- **部门页**：成员分页、批量冻结/解冻/换部门、增加用户、部门管理员只读态等收口；修复 `set-state-in-effect` 与 `existingIds` 等问题。
+- **预算**：总 JS gzip 603 → 610 KB（部门成员 UI + 股票明细 DataTable 分页 + 首页指标视觉；首屏预算保持 262 KB）。
+
+### 验证
+
+`pnpm typecheck`、`pnpm test`（144 passed）、`pnpm build`、`pnpm lint`（0 errors）通过；
+`check:bundle` / `check:i18n` / `check:i18n:keys` / `check:permissions` 15/15 / `check:filters` 7/7 / `check:team-routes` 16/16 / `check:account` 8/8 通过。
 
 ---
 

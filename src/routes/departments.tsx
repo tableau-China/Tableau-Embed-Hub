@@ -5,9 +5,11 @@ import { useTranslation } from 'react-i18next'
 import {
   ChevronDown,
   ChevronRight,
+  ExternalLink,
   Info,
   Pencil,
   Plus,
+  ShieldCheck,
   Snowflake,
   Sun,
   Trash2,
@@ -16,6 +18,7 @@ import {
 import { PageContainer } from '@/components/page-container'
 import { UserFormDialog } from '@/components/org/user-dialogs'
 import { Badge } from '@/components/ui/badge'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -53,6 +56,7 @@ import { toast } from '@/components/ui/sonner'
 import { ListState } from '@/components/list-state'
 import {
   assignUserDepartment,
+  bulkUpdateDepartmentUsers,
   createDepartment,
   deleteDepartment,
   fetchDepartmentUsers,
@@ -73,7 +77,8 @@ export const Route = createFileRoute('/departments')({
 
 export const DEPARTMENTS_QUERY_KEY = ['departments'] as const
 
-const MEMBER_COLS = 5
+/** 空选中集：作为派生 selection 的稳定哨兵，避免在 render 期间新建 Set。 */
+const EMPTY_MEMBER_IDS: ReadonlySet<number> = new Set<number>()
 
 /**
  * 部门管理页（同步自 order-center 的部门功能）。
@@ -102,12 +107,90 @@ function DepartmentsPage() {
   const effectiveSelected = selectedId ?? rootId
   const selected = depts.find((department) => department.id === effectiveSelected) ?? null
 
+  /**
+   * 分页状态按「部门」打标：切换部门时页码自然回落到 1，不靠 effect 重置。
+   * selection / bulk 状态按「部门 + 页码」打标：换页/换部门时自然失效，避免
+   * `setState in effect` 的级联 render，也不会把上一页选中的人带到下一页。
+   */
+  const [pageState, setPageState] = useState<{ departmentId: number | null; page: number }>({
+    departmentId: null,
+    page: 1,
+  })
+  const memberPage = pageState.departmentId === effectiveSelected ? pageState.page : 1
+  const setMemberPage = (updater: number | ((prev: number) => number)) => {
+    const next = typeof updater === 'function' ? updater(memberPage) : updater
+    setPageState({ departmentId: effectiveSelected, page: Math.max(1, next) })
+  }
   const usersQuery = useQuery({
-    queryKey: ['department-users', effectiveSelected],
-    queryFn: () => fetchDepartmentUsers(effectiveSelected as number),
+    queryKey: ['department-users', effectiveSelected, memberPage],
+    queryFn: () => fetchDepartmentUsers(effectiveSelected as number, memberPage, 10),
     enabled: effectiveSelected != null,
   })
   const members = usersQuery.data?.users ?? []
+  const memberTotal = usersQuery.data?.total ?? 0
+  const memberCols = isSystemAdmin ? 6 : 4
+
+  const memberViewKey = `${effectiveSelected ?? 'none'}:${memberPage}`
+  const [selectionState, setSelectionState] = useState<{
+    key: string
+    ids: ReadonlySet<number>
+  }>({ key: '', ids: EMPTY_MEMBER_IDS })
+  const selectedMemberIds =
+    selectionState.key === memberViewKey ? selectionState.ids : EMPTY_MEMBER_IDS
+  const updateSelected = (
+    updater:
+      | ReadonlySet<number>
+      | ((previous: ReadonlySet<number>) => ReadonlySet<number>),
+  ) => {
+    setSelectionState((previous) => {
+      const base = previous.key === memberViewKey ? previous.ids : EMPTY_MEMBER_IDS
+      return {
+        key: memberViewKey,
+        ids: typeof updater === 'function' ? updater(base) : updater,
+      }
+    })
+  }
+  const [bulkState, setBulkState] = useState<{ key: string; value: string }>({
+    key: '',
+    value: '',
+  })
+  const bulkStatus = bulkState.key === memberViewKey ? bulkState.value : ''
+  const setBulkStatus = (value: string) => setBulkState({ key: memberViewKey, value })
+
+  const [bulkDeptOpen, setBulkDeptOpen] = useState(false)
+  const [addUsersOpen, setAddUsersOpen] = useState(false)
+
+  const toggleMember = (id: number) => {
+    updateSelected((previous) => {
+      const next = new Set(previous)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+  const allPageSelected =
+    members.length > 0 && members.every((member) => selectedMemberIds.has(member.id))
+
+  const bulkMutation = useMutation({
+    mutationFn: bulkUpdateDepartmentUsers,
+    onSuccess: (res) => {
+      invalidateAll()
+      updateSelected(new Set())
+      setBulkStatus('')
+      toast.success(t('departments.bulkUpdated', { count: res.updated }))
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : t('listState.error')),
+  })
+
+  const runBulk = (payload: {
+    action: 'status' | 'freeze' | 'department'
+    status?: 'active' | 'disabled'
+    departmentId?: number
+  }) => {
+    if (selectedMemberIds.size === 0) return
+    bulkMutation.mutate({ userIds: [...selectedMemberIds], ...payload })
+  }
 
   const [editingMember, setEditingMember] = useState<OrgUser | null>(null)
 
@@ -152,8 +235,13 @@ function DepartmentsPage() {
   const [deleting, setDeleting] = useState<DepartmentRow | null>(null)
 
   const createMutation = useMutation({
-    mutationFn: (value: { parentId: number | null; code: string; name: string; description?: string }) =>
-      createDepartment(value),
+    mutationFn: (value: {
+      parentId: number | null
+      code: string
+      name: string
+      description?: string
+      adminUserId?: number | null
+    }) => createDepartment(value),
     onSuccess: () => {
       invalidateAll()
       toast.success(t('departments.created'))
@@ -258,7 +346,7 @@ function DepartmentsPage() {
             size="sm"
             variant="outline"
             className="shrink-0"
-            onClick={() => setCreateParent(rootId)}
+            onClick={() => setCreateParent(effectiveSelected ?? rootId)}
           >
             <Plus className="size-4" />
             {t('departments.new')}
@@ -266,9 +354,9 @@ function DepartmentsPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_1fr]">
         <Card className="hidden lg:block">
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-[5px]">
             <CardTitle className="text-base">
               {t('departments.tree')}
               <span className="ml-2 text-sm font-normal text-muted-foreground">
@@ -276,7 +364,7 @@ function DepartmentsPage() {
               </span>
             </CardTitle>
             {isSystemAdmin && (
-              <Button size="sm" variant="outline" onClick={() => setCreateParent(rootId)}>
+              <Button size="sm" variant="outline" onClick={() => setCreateParent(effectiveSelected ?? rootId)}>
                 <Plus className="size-4" />
                 {t('departments.new')}
               </Button>
@@ -336,9 +424,16 @@ function DepartmentsPage() {
                           title={department.name}
                         >
                           {department.name}
-                          <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">
-                            {department.code}
-                          </span>
+                          {department.adminUserId != null && (
+                            <span
+                              className="ml-1 inline-flex shrink-0 text-blue-600 dark:text-blue-400"
+                              title={t('departments.adminLabel')}
+                              role="img"
+                              aria-label={t('departments.adminLabel')}
+                            >
+                              <ShieldCheck className="size-3.5" />
+                            </span>
+                          )}
                         </button>
                         {department.status === 'disabled' && (
                           <Badge variant="outline" className="shrink-0">
@@ -349,11 +444,11 @@ function DepartmentsPage() {
                           {t('departments.memberCount', { count: department.memberCount })}
                         </span>
                         {isSystemAdmin && (
-                          <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
+                          <span className="hidden h-5 shrink-0 items-center gap-0.5 group-hover:flex">
                             <Button
                               size="icon"
                               variant="ghost"
-                              className="size-6"
+                              className="size-5"
                               title={t('departments.newChild')}
                               onClick={() => setCreateParent(department.id)}
                             >
@@ -362,7 +457,7 @@ function DepartmentsPage() {
                             <Button
                               size="icon"
                               variant="ghost"
-                              className="size-6"
+                              className="size-5"
                               title={t('departments.edit')}
                               onClick={() => setEditing(department)}
                             >
@@ -372,7 +467,7 @@ function DepartmentsPage() {
                               <Button
                                 size="icon"
                                 variant="ghost"
-                                className="size-6 text-destructive"
+                                className="size-5 text-destructive"
                                 title={t('departments.delete')}
                                 onClick={() => setDeleting(department)}
                               >
@@ -405,30 +500,57 @@ function DepartmentsPage() {
                 </span>
               )}
               <span className="ml-2 text-sm font-normal text-muted-foreground">
-                {t('departments.memberCount', { count: members.length })}
+                {t('departments.memberCount', { count: memberTotal })}
               </span>
             </CardTitle>
+            {isSystemAdmin && selected && (
+              <Button size="sm" variant="outline" onClick={() => setAddUsersOpen(true)}>
+                <Plus className="size-4" /> {t('departments.addUser')}
+              </Button>
+            )}
           </CardHeader>
           <CardContent>
             <div className="mb-4 flex items-start gap-2 rounded-md bg-muted/50 p-3 text-xs text-muted-foreground">
               <Info className="mt-0.5 size-4 shrink-0" />
               <span>{t('departments.infoBody')}</span>
             </div>
+            {isSystemAdmin && selectedMemberIds.size > 0 && (
+              <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-2 py-1.5 text-sm">
+                <span className="font-medium">{t('departments.selectedCount', { count: selectedMemberIds.size })}</span>
+                <Select value={bulkStatus} onValueChange={setBulkStatus}>
+                  <SelectTrigger className="w-[10rem]"><SelectValue placeholder={t('departments.bulkStatus')} /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="freeze">{t('departments.bulkFreeze')}</SelectItem>
+                    <SelectItem value="unfreeze">{t('departments.bulkUnfreeze')}</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button size="sm" disabled={!bulkStatus} onClick={() => {
+                  if (bulkStatus === 'freeze') runBulk({ action: 'freeze' })
+                  else if (bulkStatus === 'unfreeze') runBulk({ action: 'status', status: 'active' })
+                }}>{t('departments.bulkApply')}</Button>
+                <Button size="sm" variant="outline" onClick={() => setBulkDeptOpen(true)}>{t('departments.bulkMoveButton')}</Button>
+                <Button size="sm" variant="ghost" onClick={() => { updateSelected(new Set()); setBulkStatus('') }}>{t('departments.clearSelection')}</Button>
+              </div>
+            )}
             <Table>
               <TableHeader>
                 <TableRow>
+                  {isSystemAdmin && <TableHead className="w-10"><Checkbox checked={allPageSelected} onCheckedChange={() => {
+                    if (allPageSelected) updateSelected(new Set())
+                    else updateSelected(new Set(members.map((member) => member.id)))
+                  }} /></TableHead>}
                   <TableHead>{t('users.username')}</TableHead>
                   <TableHead>{t('users.name')}</TableHead>
                   <TableHead>{t('users.status')}</TableHead>
                   <TableHead>{t('departments.assignUser')}</TableHead>
-                  <TableHead className="w-28 text-right">{t('dataTable.actions')}</TableHead>
+                  {isSystemAdmin && <TableHead className="w-28 text-right">{t('dataTable.actions')}</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {effectiveSelected == null ? (
                   <TableRow>
                     <TableCell
-                      colSpan={MEMBER_COLS}
+                      colSpan={memberCols}
                       className="py-8 text-center text-sm text-muted-foreground"
                     >
                       {t('departments.empty')}
@@ -436,13 +558,13 @@ function DepartmentsPage() {
                   </TableRow>
                 ) : usersQuery.isPending ? (
                   <TableRow>
-                    <TableCell colSpan={MEMBER_COLS} className="py-8">
+                    <TableCell colSpan={memberCols} className="py-8">
                       <ListState status="pending" loadingClassName="py-4" />
                     </TableCell>
                   </TableRow>
                 ) : usersQuery.isError ? (
                   <TableRow>
-                    <TableCell colSpan={MEMBER_COLS} className="py-8">
+                    <TableCell colSpan={memberCols} className="py-8">
                       <ListState
                         status="error"
                         errorTitle={t('departments.loadFailed')}
@@ -457,7 +579,7 @@ function DepartmentsPage() {
                 ) : members.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={MEMBER_COLS}
+                      colSpan={memberCols}
                       className="py-8 text-center text-sm text-muted-foreground"
                     >
                       {t('departments.noMembers')}
@@ -466,10 +588,18 @@ function DepartmentsPage() {
                 ) : (
                   members.map((member) => (
                     <TableRow key={member.id}>
+                      {isSystemAdmin && <TableCell><Checkbox checked={selectedMemberIds.has(member.id)} onCheckedChange={() => toggleMember(member.id)} /></TableCell>}
                       <TableCell>
-                        <span className="block max-w-[14rem] truncate font-mono text-sm text-muted-foreground">
-                          {member.username}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {selected?.adminUserId === member.id && (
+                            <span className="shrink-0 text-blue-600 dark:text-blue-400" title={t('departments.adminLabel')} role="img" aria-label={t('departments.adminLabel')}>
+                              <ShieldCheck className="size-4" />
+                            </span>
+                          )}
+                          <span className="block max-w-[14rem] truncate font-mono text-sm text-muted-foreground">
+                            {member.username}
+                          </span>
+                        </div>
                       </TableCell>
                       <TableCell>
                         <span className="block max-w-[14rem] truncate">{member.name}</span>
@@ -483,17 +613,18 @@ function DepartmentsPage() {
                         {isSystemAdmin ? (
                           <AssignDeptSelect
                             userId={member.id}
-                            currentDeptId={selected?.id ?? null}
+                            currentDeptId={member.departmentId ?? selected?.id ?? null}
                             depts={depts}
+                            disabled={selected?.adminUserId === member.id}
                             onAssigned={invalidateAll}
                           />
                         ) : (
                           '-'
                         )}
                       </TableCell>
+                      {isSystemAdmin && (
                       <TableCell>
-                        {isSystemAdmin && (
-                          <div className="flex items-center justify-end gap-0.5">
+                        <div className="flex items-center justify-end gap-0.5">
                             <Button
                               size="icon"
                               variant="ghost"
@@ -521,14 +652,32 @@ function DepartmentsPage() {
                             >
                               <Pencil className="size-4" />
                             </Button>
-                          </div>
-                        )}
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="size-7"
+                              title={t('users.viewInUsers')}
+                              aria-label={t('users.viewInUsers')}
+                              onClick={() => window.location.assign(`/users?user=${member.id}`)}
+                            >
+                              <ExternalLink className="size-4" />
+                            </Button>
+                        </div>
                       </TableCell>
+                      )}
                     </TableRow>
                   ))
                 )}
               </TableBody>
             </Table>
+            <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">
+              <span>{t('departments.totalMembers', { count: memberTotal })}</span>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" disabled={memberPage <= 1} onClick={() => setMemberPage((p) => p - 1)}>{t('common.previous', '上一页')}</Button>
+                <span>{memberPage} / {Math.max(1, Math.ceil(memberTotal / 10))}</span>
+                <Button size="sm" variant="outline" disabled={memberPage >= Math.ceil(memberTotal / 10)} onClick={() => setMemberPage((p) => p + 1)}>{t('common.next', '下一页')}</Button>
+              </div>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -540,8 +689,12 @@ function DepartmentsPage() {
         mode="create"
         initialCode=""
         initialName=""
+        parentId={createParent ?? null}
+        parentOptions={depts}
+        adminUserId={null}
+        adminOptions={users}
         onClose={() => setCreateParent(undefined)}
-        onSubmit={(value) => createMutation.mutate({ ...value, parentId: createParent ?? null })}
+        onSubmit={(value) => createMutation.mutate({ ...value, parentId: value.parentId ?? createParent ?? null })}
         submitting={createMutation.isPending}
         submitLabel={t('common.create')}
       />
@@ -623,6 +776,40 @@ function DepartmentsPage() {
       </Dialog>
 
       {/* 部门成员行内「编辑」：复用用户页的同一表单 */}
+      {bulkDeptOpen && (
+        <BulkMoveDialog
+          open
+          depts={depts}
+          count={selectedMemberIds.size}
+          onClose={() => setBulkDeptOpen(false)}
+          onConfirm={(departmentId) => {
+            runBulk({ action: 'department', departmentId })
+            setBulkDeptOpen(false)
+          }}
+        />
+      )}
+
+      {addUsersOpen && selected && (
+        <AddUsersDialog
+          open
+          users={users}
+          existingIds={
+            new Set(
+              users
+                .filter((user) => user.departmentId === selected.id)
+                .map((user) => user.id)
+                .concat(selected.adminUserId != null ? [selected.adminUserId] : []),
+            )
+          }
+          departmentId={selected.id}
+          onClose={() => setAddUsersOpen(false)}
+          onAdded={() => {
+            invalidateAll()
+            setAddUsersOpen(false)
+          }}
+        />
+      )}
+
       <UserFormDialog
         user={editingMember ?? undefined}
         open={editingMember != null}
@@ -637,7 +824,106 @@ function DepartmentsPage() {
   )
 }
 
-/** 部门表单弹窗（新建：编码+名称+描述；编辑：编码只读、名称+描述+上级+管理员） */
+/** 批量更换部门弹窗。 */
+function BulkMoveDialog(props: {
+  open: boolean
+  depts: DepartmentRow[]
+  count: number
+  onClose: () => void
+  onConfirm: (departmentId: number) => void
+}) {
+  const { t } = useTranslation()
+  const [deptId, setDeptId] = useState('')
+  return (
+    <Dialog open={props.open} onOpenChange={(o) => !o && props.onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('departments.bulkMove')}</DialogTitle>
+          <DialogDescription>{t('departments.bulkMoveHint', { count: props.count })}</DialogDescription>
+        </DialogHeader>
+        <Select value={deptId} onValueChange={setDeptId}>
+          <SelectTrigger className="w-full"><SelectValue placeholder={t('departments.selectDepartment')} /></SelectTrigger>
+          <SelectContent>
+            {props.depts.map((d) => (
+              <SelectItem key={d.id} value={String(d.id)}>
+                {`${'　'.repeat(d.depth)}${d.name}（${d.code}）`}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <DialogFooter>
+          <Button variant="outline" onClick={props.onClose}>{t('common.cancel')}</Button>
+          <Button disabled={!deptId} onClick={() => props.onConfirm(Number(deptId))}>{t('departments.bulkMoveConfirm')}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function AddUsersDialog(props: {
+  open: boolean
+  users: OrgUser[]
+  existingIds: Set<number>
+  departmentId: number | null
+  onClose: () => void
+  onAdded: () => void
+}) {
+  const { t } = useTranslation()
+  const [q, setQ] = useState('')
+  const [selected, setSelected] = useState<Set<number>>(new Set())
+  const [submitting, setSubmitting] = useState(false)
+  const candidates = props.users.filter(
+    (u) => !props.existingIds.has(u.id) && (q.trim() === '' || u.name.includes(q.trim()) || u.username.includes(q.trim())),
+  )
+  const submit = async () => {
+    if (!props.departmentId) return
+    setSubmitting(true)
+    try {
+      for (const id of selected) await assignUserDepartment(id, props.departmentId)
+      toast.success(t('departments.usersAdded', { count: selected.size }))
+      props.onAdded()
+      props.onClose()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('listState.error'))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+  return (
+    <Dialog open={props.open} onOpenChange={(o) => !o && props.onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('departments.addUserTitle')}</DialogTitle>
+          <DialogDescription>{t('departments.addUserHint')}</DialogDescription>
+        </DialogHeader>
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('departments.addUserSearch')} />
+        <div className="max-h-64 space-y-1 overflow-y-auto rounded-md border p-2">
+          {candidates.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">{t('departments.addUserEmpty')}</p>
+          ) : candidates.map((u) => (
+            <label key={u.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted/60">
+              <Checkbox checked={selected.has(u.id)} onCheckedChange={() => setSelected((prev) => {
+                const next = new Set(prev)
+                if (next.has(u.id)) next.delete(u.id)
+                else next.add(u.id)
+                return next
+              })} />
+              <span className="flex-1 truncate">{u.name}<span className="ml-1 font-mono text-xs text-muted-foreground">{u.username}</span></span>
+            </label>
+          ))}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={props.onClose}>{t('common.cancel')}</Button>
+          <Button disabled={submitting || selected.size === 0 || props.departmentId == null} onClick={() => void submit()}>
+            {t('departments.addUserConfirm', { count: selected.size })}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** 部门表单弹窗：新建支持上级部门/管理员，编辑时编码只读。 */
 function DepartmentFormDialog(props: {
   open: boolean
   title: string
@@ -752,8 +1038,7 @@ function DepartmentFormDialog(props: {
               rows={2}
             />
           </div>
-          {props.mode === 'edit' && (
-            <>
+          <>
               <div className="border-t pt-3 text-xs font-semibold tracking-wide text-muted-foreground">
                 {t('departments.sectionHierarchy')}
               </div>
@@ -807,8 +1092,7 @@ function DepartmentFormDialog(props: {
                 </Select>
                 <p className="text-xs text-muted-foreground">{t('departments.adminHint')}</p>
               </div>
-            </>
-          )}
+          </>
         </div>
         <DialogFooter>
           {props.extra}
@@ -832,6 +1116,7 @@ function AssignDeptSelect(props: {
   userId: number
   currentDeptId: number | null
   depts: DepartmentRow[]
+  disabled?: boolean
   onAssigned: () => void
 }) {
   const { t } = useTranslation()
@@ -846,7 +1131,7 @@ function AssignDeptSelect(props: {
     <Select
       value={String(props.currentDeptId ?? '')}
       onValueChange={(value) => mutation.mutate(Number(value))}
-      disabled={mutation.isPending}
+      disabled={props.disabled || mutation.isPending}
     >
       <SelectTrigger className="w-[5.5rem]" aria-label={t('departments.assignUser')}>
         <SelectValue placeholder={t('departments.selectDepartment')}>

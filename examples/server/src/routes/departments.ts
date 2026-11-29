@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { assertSystemAdmin, requireAuth } from '../auth-guard.js'
 import {
   assignUserDepartment,
+  bulkUpdateDepartmentUsers,
   createDepartment,
   deleteDepartment,
   findDepartmentById,
@@ -31,6 +32,7 @@ const createDepartmentSchema = z.object({
   name: z.string().trim().min(1, '部门名称不能为空').max(100, '部门名称过长'),
   description: z.string().trim().max(500, '描述过长').optional(),
   sortOrder: z.number().int().optional(),
+  adminUserId: z.number().int().positive().nullable().optional(),
 })
 
 const updateDepartmentSchema = z
@@ -49,6 +51,13 @@ const moveDepartmentSchema = z.object({
 const assignDepartmentSchema = z.object({
   userId: z.number().int().positive(),
   departmentId: z.number().int().positive().nullable().optional(),
+})
+
+const bulkDepartmentUsersSchema = z.object({
+  userIds: z.array(z.number().int().positive()).min(1, '请选择要操作的用户'),
+  action: z.enum(['status', 'freeze', 'department']),
+  status: departmentStatusSchema.optional(),
+  departmentId: z.number().int().positive().optional(),
 })
 
 /**
@@ -95,7 +104,17 @@ export async function departmentRoutes(app: FastifyInstance): Promise<void> {
 
       const department = await findDepartmentById(id)
       if (!department) throw notFound('部门不存在')
-      return { users: await listDepartmentUsers(id) }
+      const params = request.query as { page?: string; pageSize?: string }
+      const pageSize = Math.min(Math.max(Number(params.pageSize) || 10, 1), 100)
+      const page = Math.max(Number(params.page) || 1, 1)
+      const rows = await listDepartmentUsers(id)
+      const from = Math.min((page - 1) * pageSize, rows.length)
+      return {
+        users: rows.slice(from, from + pageSize),
+        total: rows.length,
+        page,
+        page_size: pageSize,
+      }
     },
   )
 
@@ -140,6 +159,13 @@ export async function departmentRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(204).send()
     },
   )
+
+  app.post('/api/departments/bulk-users', { preHandler: requireAuth }, async (request) => {
+    assertSystemAdmin(request)
+    const body = parseBody(bulkDepartmentUsersSchema, request.body)
+    const updated = await bulkUpdateDepartmentUsers(body)
+    return { ok: true, updated }
+  })
 
   app.post('/api/departments/assign', { preHandler: requireAuth }, async (request) => {
     assertSystemAdmin(request)

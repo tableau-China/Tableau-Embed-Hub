@@ -267,6 +267,11 @@ async function main() {
       // 等字体就绪：否则截图里可能出现回退字体（Geist 未加载完）
       await cdp.evaluate('document.fonts.ready.then(() => true)')
       await delay(shot.wait ?? 600)
+      // PWA「已缓存离线资源」toast 会在首屏几秒后自行弹出，属于运行时提示而非页面设计；
+      // 截图前统一移除，避免同一份构建每次截出的图不一致。
+      await cdp.evaluate(
+        `document.querySelectorAll('[data-sonner-toast]').forEach((el) => el.remove())`,
+      )
 
       const { data } = await cdp.send('Page.captureScreenshot', {
         format: 'png',

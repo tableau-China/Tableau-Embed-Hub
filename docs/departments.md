@@ -52,13 +52,14 @@ core.department_closure (
 | POST | `/api/departments/:id/move` | 系统管理员 |
 | DELETE | `/api/departments/:id` | 系统管理员 |
 | POST | `/api/departments/assign` | 系统管理员 |
+| POST | `/api/departments/bulk-users` | 系统管理员（批量冻结/解冻/换部门） |
 
 `/api/org` 的 `me` / `users` 会带 `departmentId`、`departmentName`、`isDepartmentAdmin`；用户页的
 「部门」列与用户表单的「所属部门」下拉都基于这些字段。
 
 ## 前端
 
-- `/departments`：左树右成员，支持建/改/移/停用/删除/分配；部门管理员进入时隐藏全部写操作并显示只读提示。
+- `/departments`：左树右成员，支持建/改/移/停用/删除/分配；新建部门支持选择上级部门与部门管理员；成员列表支持「增加用户」、勾选后批量冻结/解冻/换部门、每页 10 人分页；部门管理员进入时隐藏全部写操作并显示只读提示。
 - `/users`：新增「部门」列；用户表单新增「所属部门」下拉（仅系统管理员可改）。
 - 权限目录登记 `page.departments`（`defaultRoles: []`，默认 fail-closed；部门管理员由 `actorCan` 隐式放行只读入口）。
 

@@ -215,7 +215,10 @@ export function normalizeVisibleTree(
 }
 
 /** 某部门下的直属成员（用于部门页右侧成员表）。 */
-export async function listDepartmentUsers(deptId: number): Promise<ApiUser[]> {
+export async function listDepartmentUsers(
+  deptId: number,
+): Promise<Array<ApiUser & { isAdmin: boolean }>> {
+  const department = await findDepartmentById(deptId)
   const rows = await query<DbUserRow>(
     `select u.*, d.name as department_name
        from core.users u
@@ -224,7 +227,16 @@ export async function listDepartmentUsers(deptId: number): Promise<ApiUser[]> {
       order by u.id asc`,
     [deptId],
   )
-  return rows.map(toApiUser)
+  if (department?.adminUserId) {
+    const admin = await query<DbUserRow>(
+      `select u.*, d.name as department_name
+         from core.users u left join core.departments d on d.id = u.department_id
+        where u.id = $1`,
+      [department.adminUserId],
+    )
+    if (admin[0] && !rows.some((row) => row.id === admin[0]!.id)) rows.unshift(admin[0])
+  }
+  return rows.map((row) => ({ ...toApiUser(row), isAdmin: row.id === department?.adminUserId }))
 }
 
 export async function countByDepartment(): Promise<Map<number, number>> {
@@ -245,6 +257,7 @@ export async function createDepartment(input: {
   name: string
   description?: string
   sortOrder?: number
+  adminUserId?: number | null
 }): Promise<DepartmentRow> {
   const code = input.code.trim()
   if (!code) throw badRequest('department_code_required', '部门编码不能为空')
@@ -269,12 +282,19 @@ export async function createDepartment(input: {
     throw conflict('department_name_exists', `同层级下已存在同名部门：${name}`)
   }
 
+  if (input.adminUserId != null) {
+    const admin = await query<{ id: number }>('select id from core.users where id = $1', [
+      input.adminUserId,
+    ])
+    if (!admin[0]) throw badRequest('department_admin_not_found', '部门管理员账号不存在')
+  }
+
   const id = await withTransaction(async (client) => {
     const inserted = await client.query<{ id: number }>(
-      `insert into core.departments (code, name, description, sort_order)
-       values ($1, $2, $3, $4)
+      `insert into core.departments (code, name, description, sort_order, admin_user_id)
+       values ($1, $2, $3, $4, $5)
        returning id`,
-      [code, name, input.description?.trim() ?? '', input.sortOrder ?? 0],
+      [code, name, input.description?.trim() ?? '', input.sortOrder ?? 0, input.adminUserId ?? null],
     )
     const newId = inserted.rows[0]!.id
 
@@ -403,6 +423,50 @@ export async function deleteDepartment(id: number): Promise<void> {
     throw conflict('department_has_members', '该部门下还有成员，不能删除（请先把成员移到别处）')
   }
   await query('delete from core.departments where id = $1', [id])
+}
+
+export async function bulkUpdateDepartmentUsers(input: {
+  userIds: number[]
+  action: 'status' | 'freeze' | 'department'
+  status?: 'active' | 'disabled'
+  departmentId?: number
+}): Promise<number> {
+  if (input.action === 'department') {
+    if (!input.departmentId || (await findDepartmentById(input.departmentId)) === null) {
+      throw badRequest('department_not_found', '目标部门不存在')
+    }
+  }
+  let updated = 0
+  await withTransaction(async (client) => {
+    for (const userId of input.userIds) {
+      if (input.action === 'department') {
+        const user = await client.query<{ id: number }>('select id from core.users where id = $1', [
+          userId,
+        ])
+        if (!user.rows[0]) continue
+        await client.query('update core.users set department_id = $1 where id = $2', [
+          input.departmentId,
+          userId,
+        ])
+      } else {
+        const status = input.action === 'freeze' ? 'disabled' : input.status
+        if (status !== 'active' && status !== 'disabled') {
+          throw badRequest('invalid_status', '状态只能是 active 或 disabled')
+        }
+        const user = await client.query<{ is_system_admin: boolean }>(
+          'select is_system_admin from core.users where id = $1',
+          [userId],
+        )
+        if (!user.rows[0]) continue
+        if (status === 'disabled' && user.rows[0].is_system_admin) {
+          throw badRequest('forbidden', '系统管理员账号不支持批量停用/冻结')
+        }
+        await client.query('update core.users set status = $1 where id = $2', [status, userId])
+      }
+      updated += 1
+    }
+  })
+  return updated
 }
 
 export async function assignUserDepartment(userId: number, departmentId?: number | null): Promise<void> {

@@ -169,14 +169,6 @@ export const ROUTE_CATALOG = [
     defaultRoles: ['member'],
   },
   {
-    key: 'page.users',
-    to: '/users',
-    scope: 'global',
-    group: 'settings',
-    labelKey: 'nav.users',
-    defaultRoles: ['member'],
-  },
-  {
     key: 'page.teams',
     to: '/teams',
     scope: 'global',
@@ -184,6 +176,14 @@ export const ROUTE_CATALOG = [
     labelKey: 'nav.teams',
     defaultRoles: ['member'],
     required: true, // 无团队用户的唯一出口（/ → /teams），必须保留
+  },
+  {
+    key: 'page.users',
+    to: '/users',
+    scope: 'global',
+    group: 'settings',
+    labelKey: 'nav.users',
+    defaultRoles: ['member'],
   },
   {
     // 部门组织树：写操作仅系统管理员；部门管理员可只读进入自己管理的子树（actorCan 单独放行）。

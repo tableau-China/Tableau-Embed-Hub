@@ -556,7 +556,7 @@ const CASES = [
       // viewer 列清空后以「acme_hq 里活跃的 viewer」验证（Bob 在 HQ 的角色是 viewer）
       await switchUser(page, 'Bob Martin')
     },
-    contains: ['Dashboard'],
+    contains: ['Home'],
     linkAbsent: '/t/acme_hq/workbooks',
     linkPresent: '/t/acme_hq',
   },

@@ -688,6 +688,13 @@ function createDepartment(db: MockDb, body: Record<string, unknown>): Department
   ) {
     fail(409, 'department_name_exists', `同层级下已存在同名部门：${name}`)
   }
+  const adminUserId =
+    body.adminUserId === undefined || body.adminUserId === null
+      ? null
+      : Number(body.adminUserId)
+  if (adminUserId !== null && !db.users.some((user) => user.id === adminUserId)) {
+    fail(400, 'department_admin_not_found', '部门管理员账号不存在')
+  }
   const department: MockDepartment = {
     id: nextId(db.departments),
     code,
@@ -695,7 +702,7 @@ function createDepartment(db: MockDb, body: Record<string, unknown>): Department
     description: String(body.description ?? '').trim(),
     sortOrder: Number(body.sortOrder ?? 0),
     status: 'active',
-    adminUserId: null,
+    adminUserId,
     parentId,
   }
   db.departments.push(department)
@@ -791,7 +798,38 @@ function assignUserDepartment(
   writeDb(db)
 }
 
-function dispatch(method: string, path: string, input: unknown): Response {
+function bulkUpdateDepartmentUsers(db: MockDb, body: Record<string, unknown>): number {
+  requireSystemAdmin(db)
+  const ids = Array.isArray(body.userIds) ? body.userIds.map(Number).filter(Number.isInteger) : []
+  if (ids.length === 0) fail(400, 'invalid_body', '请选择要操作的用户')
+  const action = String(body.action ?? '')
+  let updated = 0
+  for (const id of ids) {
+    const user = db.users.find((item) => item.id === id)
+    if (!user) continue
+    if (action === 'department') {
+      const target = Number(body.departmentId)
+      if (!db.departments.some((item) => item.id === target)) {
+        fail(400, 'department_not_found', '目标部门不存在')
+      }
+      user.departmentId = target
+    } else {
+      const status = action === 'freeze' ? 'disabled' : body.status
+      if (status !== 'active' && status !== 'disabled') {
+        fail(400, 'invalid_status', '状态只能是 active 或 disabled')
+      }
+      if (status === 'disabled' && user.isSystemAdmin) {
+        fail(403, 'forbidden', '系统管理员账号不支持批量停用/冻结')
+      }
+      user.status = status
+    }
+    updated++
+  }
+  writeDb(db)
+  return updated
+}
+
+function dispatch(method: string, path: string, input: unknown, search = ''): Response {
   const db = readDb()
   const body = bodyOf(input)
 
@@ -974,9 +1012,23 @@ function dispatch(method: string, path: string, input: unknown): Response {
     if (!me.isSystemAdmin && !visibleDepartmentIds(db, me.id).has(id)) {
       fail(403, 'forbidden', '无权查看该部门')
     }
-    departmentById(db, id)
+    const department = departmentById(db, id)
+    const rows = db.users.filter((user) => user.departmentId === id)
+    const admin = department.adminUserId
+      ? db.users.find((user) => user.id === department.adminUserId)
+      : null
+    if (admin && !rows.some((user) => user.id === admin.id)) rows.unshift(admin)
+    const pageSize = Math.min(Math.max(Number(new URLSearchParams(search).get('pageSize')) || 10, 1), 100)
+    const page = Math.max(Number(new URLSearchParams(search).get('page')) || 1, 1)
+    const from = Math.min((page - 1) * pageSize, rows.length)
     return json({
-      users: db.users.filter((user) => user.departmentId === id).map((user) => userView(db, user)),
+      users: rows.slice(from, from + pageSize).map((user) => ({
+        ...userView(db, user),
+        isAdmin: user.id === department.adminUserId,
+      })),
+      total: rows.length,
+      page,
+      page_size: pageSize,
     })
   }
 
@@ -993,6 +1045,10 @@ function dispatch(method: string, path: string, input: unknown): Response {
   const departmentMoveMatch = path.match(/^\/api\/departments\/(\d+)\/move$/)
   if (departmentMoveMatch && method === 'POST') {
     return json({ department: patchDepartmentMove(db, Number(departmentMoveMatch[1]), body) })
+  }
+
+  if (path === '/api/departments/bulk-users' && method === 'POST') {
+    return json({ ok: true, updated: bulkUpdateDepartmentUsers(db, body) })
   }
 
   if (path === '/api/departments/assign' && method === 'POST') {
@@ -1035,7 +1091,7 @@ export function installMockApi(): void {
           body = undefined
         }
       }
-      return dispatch(method, url.pathname, body)
+      return dispatch(method, url.pathname, body, url.search)
     } catch (error) {
       if (error instanceof MockHttpError) {
         return json({ error: { code: error.code, message: error.message } }, error.status)

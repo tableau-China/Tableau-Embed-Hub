@@ -86,22 +86,47 @@ function writeList(key: string, list: ViewRef[]) {
   }
 }
 
+/** 首次进入 demo 前端时展示的三条视图（真实项目接 API 后由后端数据替换）。 */
+function demoViews(): ViewRef[] {
+  const now = Date.now()
+  return [
+    { workbook: 'Superstore', view: 'Overview', accessedAt: new Date(now - 60 * 60 * 1000).toISOString() },
+    { workbook: 'Superstore', view: 'Performance', accessedAt: new Date(now - 3 * 60 * 60 * 1000).toISOString() },
+    { workbook: 'Superstore', view: 'Regional', accessedAt: new Date(now - 24 * 60 * 60 * 1000).toISOString() },
+  ]
+}
+
+/** key 是否已经落过盘（空数组也是用户主动清空的结果，不能重新播种）。 */
+function hasStoredList(key: string): boolean {
+  try {
+    return localStorage.getItem(key) !== null
+  } catch {
+    return false
+  }
+}
+
 /**
  * v0.3.x → v0.4.0 一次性迁移：旧全局收藏/最近在首次读取时迁入当前团队 key。
  * 迁移后立即删除旧 key，保证其它团队不会再次拷贝同一份数据。
  */
 function adoptLegacyOnce(scoped: string, legacy: string): ViewRef[] {
-  const list = readList(scoped)
-  if (list.length > 0) return list
+  // 已有 key（包括用户主动清空的空数组）就尊重它，不重新播种 demo。
+  if (hasStoredList(scoped)) return readList(scoped)
+
   const legacyList = readList(legacy)
-  if (legacyList.length === 0) return list
-  writeList(scoped, legacyList)
-  try {
-    localStorage.removeItem(legacy)
-  } catch {
-    // 忽略
+  if (legacyList.length > 0) {
+    writeList(scoped, legacyList)
+    try {
+      localStorage.removeItem(legacy)
+    } catch {
+      // 忽略
+    }
+    return legacyList
   }
-  return legacyList
+
+  const seeded = demoViews()
+  writeList(scoped, seeded)
+  return seeded
 }
 
 /**

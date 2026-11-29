@@ -2,7 +2,8 @@ import { createFileRoute, useNavigate, useSearch } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, ArrowDown, ArrowUp, ChartLine, RefreshCw, Search } from 'lucide-react'
+import { AlertCircle, ChartLine, RefreshCw, Search } from 'lucide-react'
+import type { SortingState } from '@tanstack/react-table'
 
 import { PageContainer } from '@/components/page-container'
 import { Badge } from '@/components/ui/badge'
@@ -18,13 +19,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+  DataTable,
+  DataTableColumnHeader,
+  type AppColumnDef,
+} from '@/components/data-table'
 import {
   DEFAULT_STOCK_CODE,
   STOCK_WINDOW_DAYS,
@@ -49,20 +47,6 @@ export const Route = createFileRoute('/t/$teamSlug/stock')({
   component: StockPage,
 })
 
-/** 明细表可排序的列 */
-type SortKey = 'date' | 'open' | 'close' | 'high' | 'low' | 'changePct' | 'amplitudePct' | 'volume'
-
-interface SortState {
-  key: SortKey
-  direction: 'asc' | 'desc'
-}
-
-/** 取一行的排序值：日期按字符串，其余按数值（null 当 0，仅兜底） */
-function sortValue(row: StockDay, key: SortKey): string | number {
-  if (key === 'date') return row.date
-  return row[key] ?? 0
-}
-
 /**
  * 股票行情明细页。
  *
@@ -81,7 +65,7 @@ function StockPage() {
 
   const [draft, setDraft] = useState(searchCode ?? DEFAULT_STOCK_CODE)
   const [invalid, setInvalid] = useState(false)
-  const [sort, setSort] = useState<SortState>({ key: 'date', direction: 'desc' })
+  const [sorting, setSorting] = useState<SortingState>([{ id: 'date', desc: true }])
 
   // 外部改 URL（后退/前进、分享链接）时把草稿同步过来。
   // 用「渲染期校正」而不是 useEffect：effect 里同步 setState 会多一轮渲染，
@@ -107,19 +91,98 @@ function StockPage() {
     [stockWindow],
   )
 
-  const rows = useMemo(() => {
-    if (!stockWindow) return []
-    const { key, direction } = sort
-    return [...stockWindow.rows].sort((a, b) => {
-      const av = sortValue(a, key)
-      const bv = sortValue(b, key)
-      const compared =
-        typeof av === 'string' && typeof bv === 'string'
-          ? av.localeCompare(bv)
-          : Number(av) - Number(bv)
-      return direction === 'asc' ? compared : -compared
-    })
-  }, [stockWindow, sort])
+  const rows = stockWindow?.rows ?? []
+
+  // 每日交易明细的列定义：排序由公共 DataTable 内置（含底部分页条）。
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TanStack Table 官方签名惯例
+  const columns = useMemo<AppColumnDef<StockDay, any>[]>(() => [
+    {
+      id: 'date',
+      accessorKey: 'date',
+      enableSorting: true,
+      meta: { displayName: t('stock.colDate') },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('stock.colDate')} />
+      ),
+      cell: ({ row }) => (
+        <span className="font-mono text-xs whitespace-nowrap">{row.original.date}</span>
+      ),
+    },
+    {
+      id: 'open',
+      accessorKey: 'open',
+      enableSorting: true,
+      meta: { displayName: t('stock.colOpen'), tdClassName: 'text-right tabular-nums' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('stock.colOpen')} />
+      ),
+      cell: ({ row }) => formatStockPrice(row.original.open),
+    },
+    {
+      id: 'high',
+      accessorKey: 'high',
+      enableSorting: true,
+      meta: { displayName: t('stock.colHigh'), tdClassName: 'text-right tabular-nums' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('stock.colHigh')} />
+      ),
+      cell: ({ row }) => formatStockPrice(row.original.high),
+    },
+    {
+      id: 'low',
+      accessorKey: 'low',
+      enableSorting: true,
+      meta: { displayName: t('stock.colLow'), tdClassName: 'text-right tabular-nums' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('stock.colLow')} />
+      ),
+      cell: ({ row }) => formatStockPrice(row.original.low),
+    },
+    {
+      id: 'close',
+      accessorKey: 'close',
+      enableSorting: true,
+      meta: { displayName: t('stock.colClose'), tdClassName: 'text-right font-medium tabular-nums' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('stock.colClose')} />
+      ),
+      cell: ({ row }) => formatStockPrice(row.original.close),
+    },
+    {
+      id: 'changePct',
+      accessorFn: (row) => row.changePct ?? 0,
+      enableSorting: true,
+      meta: { displayName: t('stock.colChange'), tdClassName: 'text-right tabular-nums' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('stock.colChange')} />
+      ),
+      cell: ({ row }) => (
+        <span className={stockTrendClass(row.original.changePct)}>
+          {formatStockPercent(row.original.changePct)}
+        </span>
+      ),
+    },
+    {
+      id: 'amplitudePct',
+      accessorFn: (row) => row.amplitudePct ?? 0,
+      enableSorting: true,
+      meta: { displayName: t('stock.colAmplitude'), tdClassName: 'text-right tabular-nums text-muted-foreground' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('stock.colAmplitude')} />
+      ),
+      cell: ({ row }) => formatStockPercent(row.original.amplitudePct),
+    },
+    {
+      id: 'volume',
+      accessorKey: 'volume',
+      enableSorting: true,
+      meta: { displayName: t('stock.colVolume'), tdClassName: 'text-right tabular-nums' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('stock.colVolume')} />
+      ),
+      cell: ({ row }) => formatStockNumber(row.original.volume),
+    },
+  ], [t])
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -139,14 +202,6 @@ function StockPage() {
       search: { code: next },
       replace: true,
     })
-  }
-
-  const toggleSort = (key: SortKey) => {
-    setSort((prev) =>
-      prev.key === key
-        ? { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' }
-        : { key, direction: key === 'date' ? 'desc' : 'asc' },
-    )
   }
 
   const errorKind = error instanceof StockApiError ? error.kind : null
@@ -349,121 +404,18 @@ function StockPage() {
               : t('stock.detailSubtitleEmpty')}
           </CardDescription>
         </CardHeader>
-        <CardContent className="px-0">
-          {isPending ? (
-            <div className="flex flex-col gap-2 px-6">
-              {Array.from({ length: 8 }).map((_, index) => (
-                <Skeleton key={index} className="h-8 w-full" />
-              ))}
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <SortableHead
-                      label={t('stock.colDate')}
-                      active={sort.key === 'date'}
-                      direction={sort.direction}
-                      onClick={() => toggleSort('date')}
-                    />
-                    <SortableHead
-                      label={t('stock.colOpen')}
-                      active={sort.key === 'open'}
-                      direction={sort.direction}
-                      align="right"
-                      onClick={() => toggleSort('open')}
-                    />
-                    <SortableHead
-                      label={t('stock.colHigh')}
-                      active={sort.key === 'high'}
-                      direction={sort.direction}
-                      align="right"
-                      onClick={() => toggleSort('high')}
-                    />
-                    <SortableHead
-                      label={t('stock.colLow')}
-                      active={sort.key === 'low'}
-                      direction={sort.direction}
-                      align="right"
-                      onClick={() => toggleSort('low')}
-                    />
-                    <SortableHead
-                      label={t('stock.colClose')}
-                      active={sort.key === 'close'}
-                      direction={sort.direction}
-                      align="right"
-                      onClick={() => toggleSort('close')}
-                    />
-                    <SortableHead
-                      label={t('stock.colChange')}
-                      active={sort.key === 'changePct'}
-                      direction={sort.direction}
-                      align="right"
-                      onClick={() => toggleSort('changePct')}
-                    />
-                    <SortableHead
-                      label={t('stock.colAmplitude')}
-                      active={sort.key === 'amplitudePct'}
-                      direction={sort.direction}
-                      align="right"
-                      onClick={() => toggleSort('amplitudePct')}
-                    />
-                    <SortableHead
-                      label={t('stock.colVolume')}
-                      active={sort.key === 'volume'}
-                      direction={sort.direction}
-                      align="right"
-                      onClick={() => toggleSort('volume')}
-                    />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={8} className="text-muted-foreground h-24 text-center">
-                        {t('stock.noRows')}
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    rows.map((row) => (
-                      <TableRow key={row.date}>
-                        <TableCell className="font-mono text-xs whitespace-nowrap">
-                          {row.date}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatStockPrice(row.open)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatStockPrice(row.high)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatStockPrice(row.low)}
-                        </TableCell>
-                        <TableCell className="text-right font-medium tabular-nums">
-                          {formatStockPrice(row.close)}
-                        </TableCell>
-                        <TableCell
-                          className={cn(
-                            'text-right tabular-nums',
-                            stockTrendClass(row.changePct),
-                          )}
-                        >
-                          {formatStockPercent(row.changePct)}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground text-right tabular-nums">
-                          {formatStockPercent(row.amplitudePct)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatStockNumber(row.volume)}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+        <CardContent className="px-6">
+          <DataTable
+            columns={columns}
+            data={rows}
+            isLoading={isPending}
+            skeletonRows={8}
+            sorting={sorting}
+            onSortingChange={setSorting}
+            viewOptions={{ storageKey: 'stock-table' }}
+            emptyMessage={t('stock.noRows')}
+            showPagination
+          />
         </CardContent>
       </Card>
     </PageContainer>
@@ -488,39 +440,5 @@ function Stat({
       <dd className={cn('truncate text-lg font-semibold tabular-nums', className)}>{value}</dd>
       {hint && <span className="text-muted-foreground truncate text-xs">{hint}</span>}
     </div>
-  )
-}
-
-/** 可排序表头：整格可点，当前排序列带方向箭头 */
-function SortableHead({
-  label,
-  active,
-  direction,
-  align = 'left',
-  onClick,
-}: {
-  label: string
-  active: boolean
-  direction: 'asc' | 'desc'
-  align?: 'left' | 'right'
-  onClick: () => void
-}) {
-  const Arrow = direction === 'asc' ? ArrowUp : ArrowDown
-
-  return (
-    <TableHead className={align === 'right' ? 'text-right' : undefined}>
-      <button
-        type="button"
-        onClick={onClick}
-        className={cn(
-          'hover:text-foreground inline-flex items-center gap-1 transition-colors',
-          align === 'right' && 'flex-row-reverse',
-          active ? 'text-foreground' : 'text-muted-foreground',
-        )}
-      >
-        {label}
-        {active && <Arrow className="size-3" />}
-      </button>
-    </TableHead>
   )
 }

@@ -208,7 +208,7 @@ const CASES = [
     name: '/ 重定向到当前团队首页',
     path: '/',
     expectPath: '/t/acme_hq',
-    contains: ['Dashboard'],
+    contains: ['Home'],
   },
   {
     name: '/workbooks 旧路径 → /t/acme_hq/workbooks',
@@ -282,7 +282,8 @@ const CASES = [
       )
     },
     expectPath: '/t/acme_analytics/favorites',
-    contains: ['No favorites yet'],
+    contains: ['Overview'],
+    absent: ['W1'],
   },
   {
     name: '同一份数据在 acme_hq 下可见（URL → 分区 key 生效）',
@@ -394,6 +395,9 @@ async function runCase(cdp, c) {
   }
   for (const needle of c.contains ?? []) {
     if (!state.text.includes(needle)) failures.push(`页面文本缺少「${needle}」`)
+  }
+  for (const needle of c.absent ?? []) {
+    if (state.text.includes(needle)) failures.push(`页面文本不应出现「${needle}」`)
   }
   if (c.expectTeamPrefix) {
     // 前缀匹配：团队首页链接就是 `/t/{slug}` 本身，其余为 `/t/{slug}/xxx`

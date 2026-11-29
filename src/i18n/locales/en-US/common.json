@@ -1,8 +1,9 @@
 {
   "nav": {
     "general": "General",
+    "visualizationDemo": "Visualization Demo",
     "tableau": "Tableau",
-    "dashboard": "Dashboard",
+    "dashboard": "Home",
     "users": "Users",
     "tasks": "Tasks",
     "settings": "Settings",
@@ -58,7 +59,9 @@
     "add": "Add",
     "save": "Save changes",
     "discard": "Discard changes",
-    "close": "Close"
+    "close": "Close",
+    "previous": "Previous",
+    "next": "Next"
   },
   "filters": {
     "all": "All",
@@ -69,8 +72,24 @@
     "showing": "Showing {{shown}} of {{total}}"
   },
   "dashboard": {
-    "title": "Dashboard",
+    "title": "Home",
     "subtitle": "Overview of your workspace",
+    "metricsTitle": "Metrics at a glance",
+    "metricsSubtitle": "Live snapshot of your current team's org data",
+    "metric": {
+      "members": "Team members",
+      "unitPeople": "people",
+      "unitPages": "pages",
+      "unitItems": "items",
+      "pages": "Accessible pages",
+      "pagesHint": "{{granted}} of {{total}} team pages are available to your role",
+      "pending": "Needs attention",
+      "pendingHint": "Open gaps: {{summary}}",
+      "pendingClear": "Nothing needs your attention",
+      "activeMembers": "Active members",
+      "activeMembersHint": "{{active}} of {{total}} member accounts are active",
+      "activeMembersFrozenHint": "{{active}} of {{total}} member accounts are active · {{frozen}} frozen"
+    },
     "quickLinksTitle": "Quick links",
     "quickLinksSubtitle": "Derived from the page catalog by your role — same source as the sidebar, so a link never lands on a forbidden page",
     "quickLinksEmpty": "No team pages are available to your role yet",
@@ -93,7 +112,24 @@
     "recentsTitle": "Recently viewed",
     "recentsSubtitle": "Tableau views you opened recently",
     "recentsEmpty": "No recently viewed views yet",
-    "viewAll": "View all"
+    "viewAll": "View all",
+    "vizInfo": {
+      "trigger": "About these visuals",
+      "title": "How these visuals are built",
+      "desc": "Every number comes from your current team's real org data. The cards and charts are hand-built with plain SVG and CSS — no extra chart library.",
+      "toolsHeading": "Tools used",
+      "helpLink": "See the full stack on the Help page",
+      "tool": {
+        "react": "Components and state; the metric cards, ring chart and bars are ordinary React components.",
+        "shadcn": "Card / Button / Badge / Popover foundations, built on Radix UI unstyled primitives.",
+        "tailwind": "Grid, spacing, responsiveness and light/dark theming; every color comes from theme tokens.",
+        "lucide": "Line icons on the metric cards and in this tool list.",
+        "svg": "The role ring uses native SVG stroke-dasharray and the bars use CSS widths — zero chart dependencies.",
+        "i18next": "Copy for Simplified Chinese, Traditional Chinese and English.",
+        "router": "Quick links and team-scoped route navigation.",
+        "tableau": "Optional feature: embeds real workbooks and views with @tableau/embedding-api (this page only links to them and lists recent views)."
+      }
+    }
   },
   "users": {
     "title": "Users",
@@ -177,7 +213,8 @@
     "currentTeamHint": "New users join the current team ({{team}}) as Viewer.",
     "noTeamAvailable": "Create a team first — every user must belong to a team.",
     "mustBelongToTeam": "Every user must belong to at least one team.",
-    "lastTeamBlocked": "This is the user’s only team — assign another team first."
+    "lastTeamBlocked": "This is the user’s only team — assign another team first.",
+    "viewInUsers": "View in users"
   },
   "tasks": {
     "title": "Tasks",
@@ -516,7 +553,26 @@
     "assigned": "Department updated",
     "infoBody": "Members of the root department (Headquarters) can see everything; department admins can see their department and all sub-departments; other members can only see their own data. System admins and team admins always see everything.",
     "loadFailed": "Failed to load departments",
-    "empty": "No departments (a root department should normally exist)"
+    "empty": "No departments (a root department should normally exist)",
+    "bulkUpdated": "Updated {{count}} users",
+    "selectedCount": "{{count}} selected",
+    "bulkStatus": "Employee status",
+    "bulkFreeze": "Freeze",
+    "bulkUnfreeze": "Unfreeze",
+    "bulkApply": "Apply",
+    "bulkMoveButton": "Move...",
+    "bulkMove": "Move department",
+    "bulkMoveHint": "Move {{count}} selected users to:",
+    "bulkMoveConfirm": "Move",
+    "clearSelection": "Clear selection",
+    "addUser": "Add users",
+    "addUserTitle": "Add users",
+    "addUserHint": "Choose users to add to this department (their department will change)",
+    "addUserSearch": "Search name or username",
+    "addUserEmpty": "No users to add",
+    "addUserConfirm": "Add {{count}} users",
+    "usersAdded": "Added {{count}} users",
+    "totalMembers": "{{count}} members"
   },
   "teams": {
     "title": "Teams",

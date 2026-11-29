@@ -35,8 +35,15 @@ import { gzipSync } from 'node:zlib'
  *
  * 2026-11-28 由 600 调至 603：纯前端开源结构新增浏览器 Mock API（`src/lib/mock-api.ts`），
  * 懒加载 chunk 约 4 KB gzip；首屏预算仍保持 262 KB（Mock 不进首屏）。
+ *
+ * 2026-11-29 由 603 调至 607：部门页成员批量操作/分页/增加用户 UI，以及股票明细改用
+ * 公共 DataTable 分页，合计约 2 KB gzip；仍是懒加载 chunk，首屏预算保持 262 KB（实测 259.3 KB）。
+ *
+ * 2026-11-29 由 607 调至 610：工作台新增四张指标卡、岗位分布 SVG 环图与「可视化说明」弹层，
+ * 含三语文案（8 条工具说明）与手写 SVG 组件，合计约 2 KB gzip；全部随首页懒加载 chunk，
+ * 首屏静态 JS 实测 258.0 KB，仍在 262 KB 内。
  */
-const MAX_TOTAL_GZIP_KB = 603
+const MAX_TOTAL_GZIP_KB = 610
 /** 单文件 raw 预算（MB）——只降不升 */
 const MAX_FILE_RAW_MB = 2.0
 /** 首屏静态 JS gzip 预算（KB）——只降不升；v0.10.0 代码分割后基线约 218 KB

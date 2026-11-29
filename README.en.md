@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml/badge.svg)](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-0.17.0-informational.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.17.1-informational.svg)](./CHANGELOG.md)
 [![React 19](https://img.shields.io/badge/React-19-087ea4.svg)](https://react.dev)
 [![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178c6.svg)](https://www.typescriptlang.org)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8.svg)](https://tailwindcss.com)
@@ -59,7 +59,7 @@ cached in TanStack Query to avoid repeated requests.
 
 ### What it looks like
 
-![The multi-team workspace: General / AI / Settings / Config navigation on the left, the current team's quick links, pending items and team overview on the right](docs/images/dashboard.png)
+![The multi-team workspace: General / AI / Settings / Config navigation on the left, four metric cards for the current team, quick links, pending items and a role-distribution ring on the right; the info icon at the top right explains which tools the visuals use](docs/images/dashboard.png)
 
 **Status**: Phases 0–4 are done — scaffolding and the TS 7 toolchain, multi-team workspace, Tableau
 embedding plus site-management pages, page-level permissions, system configuration, the AI starting

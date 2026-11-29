@@ -1,8 +1,9 @@
 {
   "nav": {
     "general": "常规",
+    "visualizationDemo": "可视化 Demo",
     "tableau": "Tableau",
-    "dashboard": "仪表板",
+    "dashboard": "首页",
     "users": "用户",
     "tasks": "任务",
     "settings": "设置",
@@ -58,7 +59,9 @@
     "add": "添加",
     "save": "保存更改",
     "discard": "放弃更改",
-    "close": "关闭"
+    "close": "关闭",
+    "previous": "上一页",
+    "next": "下一页"
   },
   "filters": {
     "all": "全部",
@@ -69,8 +72,24 @@
     "showing": "显示第 {{shown}} 项，共 {{total}} 项"
   },
   "dashboard": {
-    "title": "仪表板",
+    "title": "首页",
     "subtitle": "工作区概览",
+    "metricsTitle": "指标总览",
+    "metricsSubtitle": "来自当前团队组织数据的实时快照",
+    "metric": {
+      "members": "团队成员",
+      "unitPeople": "人",
+      "unitPages": "个",
+      "unitItems": "项",
+      "pages": "可访问页面",
+      "pagesHint": "{{granted}} / {{total}} 个团队页面可按你的岗位访问",
+      "pending": "待处理事项",
+      "pendingHint": "当前缺口：{{summary}}",
+      "pendingClear": "没有需要你处理的缺口",
+      "activeMembers": "可登录成员",
+      "activeMembersHint": "{{active}} / {{total}} 位成员账号状态正常",
+      "activeMembersFrozenHint": "{{active}} / {{total}} 位成员账号状态正常 · {{frozen}} 个已冻结"
+    },
     "quickLinksTitle": "快捷入口",
     "quickLinksSubtitle": "按当前角色权限从页面目录派生 —— 与侧边栏同源，点进去不会撞上无权页",
     "quickLinksEmpty": "当前角色还没有可用的团队页面",
@@ -93,7 +112,24 @@
     "recentsTitle": "最近访问",
     "recentsSubtitle": "你最近打开的 Tableau 视图",
     "recentsEmpty": "还没有最近访问记录",
-    "viewAll": "查看全部"
+    "viewAll": "查看全部",
+    "vizInfo": {
+      "trigger": "可视化说明",
+      "title": "这些可视化是怎么做的",
+      "desc": "数据来自当前团队的真实组织数据；指标卡与分布图用原生 SVG / CSS 手写，没有额外图表库。",
+      "toolsHeading": "用到的工具",
+      "helpLink": "在帮助页查看完整技术栈",
+      "tool": {
+        "react": "组件与状态来源；指标卡、环图和占比条都是普通 React 组件。",
+        "shadcn": "Card / Button / Badge / Popover 等基座组件，底层是 Radix UI 无样式原语。",
+        "tailwind": "负责栅格、间距、响应式与明暗主题，颜色全部走主题变量。",
+        "lucide": "指标卡与工具清单里的线性图标。",
+        "svg": "岗位分布环图用原生 SVG 的 stroke-dasharray，占比条用 CSS 宽度 —— 零图表依赖。",
+        "i18next": "简体中文 / 繁体中文 / English 三语文案。",
+        "router": "快捷入口与团队作用域路由跳转。",
+        "tableau": "可选功能：用 @tableau/embedding-api 嵌入真实工作簿与视图（本页只做入口与最近访问）。"
+      }
+    }
   },
   "users": {
     "title": "用户",
@@ -177,7 +213,8 @@
     "currentTeamHint": "新用户将以查看者身份加入当前团队（{{team}}）。",
     "noTeamAvailable": "请先创建团队——每个用户都必须属于一个团队。",
     "mustBelongToTeam": "每个用户都必须至少属于一个团队。",
-    "lastTeamBlocked": "这是该用户唯一的团队——请先分配其他团队。"
+    "lastTeamBlocked": "这是该用户唯一的团队——请先分配其他团队。",
+    "viewInUsers": "在用户页查看"
   },
   "tasks": {
     "title": "任务",
@@ -516,7 +553,26 @@
     "assigned": "部门已更新",
     "infoBody": "总部（根部门）成员可见全部；部门管理员可见本部门及全部下级部门；其他成员只能看到自己的数据。系统管理员、团队管理员始终可见全部。",
     "loadFailed": "部门加载失败",
-    "empty": "暂无部门（正常情况下应有总部根部门）"
+    "empty": "暂无部门（正常情况下应有总部根部门）",
+    "bulkUpdated": "已更新 {{count}} 个用户",
+    "selectedCount": "已选 {{count}} 人",
+    "bulkStatus": "员工状态",
+    "bulkFreeze": "冻结",
+    "bulkUnfreeze": "解冻",
+    "bulkApply": "应用",
+    "bulkMoveButton": "移动...",
+    "bulkMove": "更换部门",
+    "bulkMoveHint": "把选中的 {{count}} 个用户统一移动到：",
+    "bulkMoveConfirm": "确认移动",
+    "clearSelection": "取消选择",
+    "addUser": "增加用户",
+    "addUserTitle": "增加用户",
+    "addUserHint": "选择要加入当前部门的用户（会同时调整其所属部门）",
+    "addUserSearch": "搜索姓名或登录名",
+    "addUserEmpty": "没有可添加的用户",
+    "addUserConfirm": "加入部门 {{count}} 人",
+    "usersAdded": "已加入 {{count}} 个用户",
+    "totalMembers": "共 {{count}} 人"
   },
   "teams": {
     "title": "团队",

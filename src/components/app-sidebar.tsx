@@ -5,6 +5,7 @@ import {
   Building2,
   CandlestickChart,
   ChartLine,
+  ChevronRight,
   CircleHelp,
   Fingerprint,
   KeyRound,
@@ -29,8 +30,12 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarRail,
 } from '@/components/ui/sidebar'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { TeamSwitcher } from '@/components/org/team-switcher'
 import { UserMenu } from '@/components/org/user-menu'
 import { APP_NAME, APP_VERSION } from '@/config/app'
@@ -86,6 +91,17 @@ const GLOBAL_NAV = ROUTE_CATALOG.filter(
   (e): e is GlobalEntry => e.scope === 'global' && NAV_VISIBLE_KEYS.has(e.key),
 )
 
+/** 「可视化 Demo」子菜单：股票行情 + K 线图（不单独占用一个顶层分组）。 */
+const VISUALIZATION_DEMO_KEYS = new Set<RouteKey>(['page.stock', 'page.candles'])
+
+/** 「Tableau」子菜单：工作簿 + 视图（默认展开）。 */
+const TABLEAU_MENU_KEYS = new Set<RouteKey>([
+  'page.workbooks',
+  'page.views',
+  'page.tableau.users',
+  'page.tableau.schedules',
+])
+
 /**
  * 路由权限键 → 图标。`Record<RouteKey, …>` 让 TS 强制每个新页面在此表态：
  * 在 ROUTE_CATALOG 里加了页面却忘配图标，tsc 直接报错（好过运行时出现空白图标）。
@@ -120,44 +136,131 @@ function teamRelative(pattern: string): string {
  * 团队作用域导航：slug 缺失（用户尚无任何团队）时渲染为禁用项，
  * 避免拼出 `/t//workbooks` 这类无效链接。
  */
-function TeamNavList({ items, teamSlug }: { items: TeamEntry[]; teamSlug: string | null }) {
+type TeamSubmenu = {
+  key: string
+  labelKey: string
+  items: TeamEntry[]
+  /** 子菜单插在哪个一级条目之后；不存在时追加到末尾 */
+  afterKey?: RouteKey
+  /** true = 默认展开（Tableau）；false/省略 = 当前路由命中时展开（可视化 Demo） */
+  defaultOpen?: boolean
+}
+
+/**
+ * 团队作用域导航。
+ *
+ * 一级条目直接渲染；工作簿/视图折叠在「Tableau」子菜单，股票/蜡烛图折叠在
+ * 「可视化 Demo」子菜单。子菜单使用 Radix Collapsible，左侧 Chevron 表示开合状态。
+ */
+function TeamNavList({
+  items,
+  submenus = [],
+  teamSlug,
+}: {
+  items: TeamEntry[]
+  submenus?: TeamSubmenu[]
+  teamSlug: string | null
+}) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
 
-  return (
-    <SidebarMenu>
-      {items.map((item) => {
-        const Icon = ICONS[item.key]
-        const relative = teamRelative(item.to)
-        const resolved = teamSlug ? teamScopedPath(teamSlug, relative) : null
-        const isActive =
-          resolved !== null &&
-          (relative === '' ? pathname === resolved : pathname.startsWith(resolved))
+  const itemActive = (item: TeamEntry): boolean => {
+    const relative = teamRelative(item.to)
+    const resolved = teamSlug ? teamScopedPath(teamSlug, relative) : null
+    return resolved !== null && (relative === '' ? pathname === resolved : pathname.startsWith(resolved))
+  }
 
-        if (!teamSlug) {
-          return (
-            <SidebarMenuItem key={item.key}>
-              <SidebarMenuButton disabled tooltip={t('nav.noTeamAvailable')}>
-                <Icon />
-                <span>{t(item.labelKey)}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          )
-        }
+  const renderSubmenu = (submenu: TeamSubmenu) => {
+    const active = teamSlug !== null && submenu.items.some(itemActive)
+    const trigger = (
+      <SidebarMenuButton
+        isActive={active}
+        tooltip={t(submenu.labelKey)}
+        aria-label={t(submenu.labelKey)}
+      >
+        <ChevronRight className="transition-transform group-data-[state=open]/collapsible:rotate-90" />
+        <span>{t(submenu.labelKey)}</span>
+      </SidebarMenuButton>
+    )
 
-        return (
-          <SidebarMenuItem key={item.key}>
-            <SidebarMenuButton asChild isActive={isActive} tooltip={t(item.labelKey)}>
-              <Link to={item.to} params={{ teamSlug }}>
-                <Icon />
-                <span>{t(item.labelKey)}</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        )
-      })}
-    </SidebarMenu>
-  )
+    if (!teamSlug) {
+      return (
+        <SidebarMenuItem key={submenu.key}>
+          <SidebarMenuButton disabled tooltip={t('nav.noTeamAvailable')}>
+            <ChevronRight />
+            <span>{t(submenu.labelKey)}</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      )
+    }
+
+    return (
+      <Collapsible
+        key={submenu.defaultOpen ? submenu.key : `${submenu.key}:${active ? 'open' : 'closed'}`}
+        defaultOpen={submenu.defaultOpen ?? active}
+        className="group/collapsible"
+      >
+        <SidebarMenuItem>
+          <CollapsibleTrigger asChild>{trigger}</CollapsibleTrigger>
+          <CollapsibleContent className="data-[state=closed]:hidden">
+            <SidebarMenuSub>
+              {submenu.items.map((item) => {
+                const Icon = ICONS[item.key]
+                return (
+                  <SidebarMenuSubItem key={item.key}>
+                    <SidebarMenuSubButton asChild isActive={itemActive(item)}>
+                      <Link to={item.to} params={{ teamSlug }}>
+                        <Icon />
+                        <span>{t(item.labelKey)}</span>
+                      </Link>
+                    </SidebarMenuSubButton>
+                  </SidebarMenuSubItem>
+                )
+              })}
+            </SidebarMenuSub>
+          </CollapsibleContent>
+        </SidebarMenuItem>
+      </Collapsible>
+    )
+  }
+
+  const renderedSubmenus = new Set<string>()
+  const rendered: React.ReactNode[] = []
+  for (const item of items) {
+    const Icon = ICONS[item.key]
+    if (!teamSlug) {
+      rendered.push(
+        <SidebarMenuItem key={item.key}>
+          <SidebarMenuButton disabled tooltip={t('nav.noTeamAvailable')}>
+            <Icon />
+            <span>{t(item.labelKey)}</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>,
+      )
+    } else {
+      rendered.push(
+        <SidebarMenuItem key={item.key}>
+          <SidebarMenuButton asChild isActive={itemActive(item)} tooltip={t(item.labelKey)}>
+            <Link to={item.to} params={{ teamSlug }}>
+              <Icon />
+              <span>{t(item.labelKey)}</span>
+            </Link>
+          </SidebarMenuButton>
+        </SidebarMenuItem>,
+      )
+    }
+    for (const submenu of submenus) {
+      if (submenu.afterKey === item.key) {
+        rendered.push(renderSubmenu(submenu))
+        renderedSubmenus.add(submenu.key)
+      }
+    }
+  }
+  for (const submenu of submenus) {
+    if (!renderedSubmenus.has(submenu.key)) rendered.push(renderSubmenu(submenu))
+  }
+
+  return <SidebarMenu>{rendered}</SidebarMenu>
 }
 
 /** 跨团队管理页导航（无 slug） */
@@ -204,15 +307,39 @@ export function AppSidebar() {
       <SidebarContent>
         {NAV_GROUPS.map((nav) => {
           if (nav.scope === 'team') {
-            const items = TEAM_NAV.filter((e) => e.group === nav.group)
+            const groupItems = TEAM_NAV.filter((e) => e.group === nav.group)
+            const items = groupItems.filter(
+              (e) => !TABLEAU_MENU_KEYS.has(e.key) && !VISUALIZATION_DEMO_KEYS.has(e.key),
+            )
+            const tableauItems = groupItems.filter((e) => TABLEAU_MENU_KEYS.has(e.key))
+            const demoItems = groupItems.filter((e) => VISUALIZATION_DEMO_KEYS.has(e.key))
             // 无当前团队时团队条目不做权限过滤（统一渲染为禁用项），避免新手看到空菜单
             const visible = teamSlug === null ? items : items.filter((e) => can(e.key))
-            if (visible.length === 0) return null
+            const visibleTableau =
+              teamSlug === null ? tableauItems : tableauItems.filter((e) => can(e.key))
+            const visibleDemo =
+              teamSlug === null ? demoItems : demoItems.filter((e) => can(e.key))
+            const submenus: TeamSubmenu[] = [
+              {
+                key: 'tableau',
+                labelKey: 'nav.tableau',
+                items: visibleTableau,
+                afterKey: 'page.recents' as const,
+                defaultOpen: true,
+              },
+              {
+                key: 'visualizationDemo',
+                labelKey: 'nav.visualizationDemo',
+                items: visibleDemo,
+                afterKey: 'page.tableau.schedules' as const,
+              },
+            ].filter((submenu) => submenu.items.length > 0)
+            if (visible.length === 0 && submenus.length === 0) return null
             return (
               <SidebarGroup key={nav.group}>
                 <SidebarGroupLabel>{t(nav.labelKey)}</SidebarGroupLabel>
                 <SidebarGroupContent>
-                  <TeamNavList items={visible} teamSlug={teamSlug} />
+                  <TeamNavList items={visible} submenus={submenus} teamSlug={teamSlug} />
                 </SidebarGroupContent>
               </SidebarGroup>
             )

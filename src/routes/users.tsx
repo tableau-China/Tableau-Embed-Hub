@@ -99,6 +99,7 @@ function UsersPage() {
   const deleteUser = useOrgStore((s) => s.deleteUser)
   const freezeUser = useOrgStore((s) => s.freezeUser)
   const currentUser = users.find((u) => u.id === currentUserId)
+  const search = Route.useSearch()
   const isSuperAdmin = currentUser?.isSystemAdmin === true
   // 按钮级权限：页面可见（page.users）≠ 允许操作。两条动作在 ACTION_CATALOG 登记，
   // 默认只授给系统管理员；其它角色若要操作，需在 /permissions 单独勾选。
@@ -111,12 +112,27 @@ function UsersPage() {
   const [teamsUser, setTeamsUser] = useState<OrgUser | null>(null)
   const [passwordUser, setPasswordUser] = useState<OrgUser | null>(null)
   const [deletingUser, setDeletingUser] = useState<OrgUser | null>(null)
+  const [openedQueryUserId, setOpenedQueryUserId] = useState<number | null>(null)
 
   // 分页 / 排序 / 筛选 —— 状态源是 URL（可分享、刷新恢复）
   const tableState = useTableUrlState({ filterKeys: USER_FILTER_KEYS })
   const q = tableState.extraFilters.q ?? USER_FILTER_DEFAULTS.q
   const statusFilter = (tableState.extraFilters.status ?? USER_FILTER_DEFAULTS.status) as StatusFilter
   const teamFilter = tableState.extraFilters.team ?? USER_FILTER_DEFAULTS.team
+
+  // 从部门页「在用户页查看」跳转过来时带 ?user=<id>：数据加载后直接打开该用户的编辑弹窗。
+  // 用渲染期派生而不是 effect，避免 setState-in-effect 的级联渲染；关闭后 openedQueryUserId
+  // 仍等于该 id，因此不会反复自动打开。
+  const queryUserId = Number(search.user)
+  const queryUser =
+    Number.isInteger(queryUserId) && queryUserId > 0
+      ? users.find((user) => user.id === queryUserId)
+      : undefined
+  if (isSuperAdmin && queryUser && openedQueryUserId !== queryUser.id) {
+    setOpenedQueryUserId(queryUser.id)
+    setEditingUser(queryUser)
+    setFormOpen(true)
+  }
 
   const membershipsOf = (userId: number) =>
     members
