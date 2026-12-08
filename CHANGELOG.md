@@ -50,6 +50,20 @@
 > 📌 **0.13.1 的范围**：把 2026-10-09 与 2026-10-11 两条「未发布」内容线**一起收口**（TS 7 dev 刷新、README 排版重做、
 > 登录框「纸上语言」换装），并补上 README 宣传向重构、页面截图、`@/` 别名修复与文档绝对路径订正。
 
+## [Unreleased]
+
+### Changed
+
+- **TypeScript 7 编译器切 RC 通道**：`@typescript/native` 由 `npm:typescript@7.1.0-beta` 升至 `npm:typescript@7.1.1-rc`（TS 7.1 于 2026-12-04 发布 RC，功能已冻结，官方称两周内出正式版 `7.1.2`）。`typescript`（`@typescript/typescript6@6.0.2`）保持不动——typescript-eslint 8.75.0 的 peer 仍为 `>=4.8.4 <6.1.0`，两份并存的第二阶段仍未解锁。
+- **依赖巡检升级（2026-12-08）**：范围内 12 项 + 跨范围 3 项，共 15 个包升到当时最新 —— `@tanstack/react-router` 1.171.0、`@tanstack/router-plugin` 1.170.1、`@tanstack/react-query` / `-devtools` / `eslint-plugin-query` 5.108.7、`eslint` 10.16.0、`globals` 17.15.0、`jose` 6.3.1、`vite` 8.4.2、`@fontsource-variable/geist` 5.3.1、`radix-ui` 1.8.4、`tailwind-merge` 3.7.3、`lucide-react` 1.89.0、`shadcn` 4.24.1、`typescript-eslint` 8.75.0（三个精确锁定的包按惯例改 package.json）。`@types/node` 维持 24.19.4（类型线必须与 Node 24 运行时同 major）。**暂不升 `i18next` 26→27 / `react-i18next` 17→18**：均为 major，需单独评估 i18n 破坏性变更。
+- **README 补「阶段 2」判据现状**：中英文 README 的「TypeScript 为什么装了两份」追加 2026-12-08 实测结论（parser 加载即 `require("typescript")`、TS 7 根导出只有版本桩）、三条判据现状表，以及上游 `EXPERIMENTAL_backend: 'tsgo'` 的进展与局限。
+
+### Verified
+
+- `tsc --version` = `7.1.1-rc`、`tsc6 --version` = `6.0.3`；`tsc -b --force` 与 `tsc6 -b --force` 双线 0 error。
+- `pnpm lint` 0 error（32 个既有 `react-refresh` warning）、`pnpm test` 13 文件 / 144 用例全过、`pnpm build` 成功（vite 541ms + PWA 86 项预缓存）。
+- `pnpm check:versions`：45 个依赖中 42 个已最新，仅剩 i18next / react-i18next 两个 major 待决策；`@typescript/native` 不再被报为待升级。
+
 ## [0.17.1] - 2026-11-29
 
 ### Added

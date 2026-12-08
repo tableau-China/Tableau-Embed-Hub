@@ -361,7 +361,7 @@ font rendering and have not been measured on Linux yet).
 | Layer | Choice | Version |
 | --- | --- | --- |
 | UI | React | 19.x |
-| Language | TypeScript | 7.1.0-beta (native compiler, `beta` channel; lint uses a TS 6 API alias — see below) |
+| Language | TypeScript | 7.1.1-rc (native compiler, `rc` channel; lint uses a TS 6 API alias — see below) |
 | Build | Vite | 8.x |
 | Styling | Tailwind CSS v4 + shadcn/ui (radix-nova preset) | 4.x |
 | Primitives | Radix UI | latest |
@@ -378,22 +378,37 @@ font rendering and have not been measured on Linux yet).
 
 | Package | Actually points at | Used by |
 | --- | --- | --- |
-| `@typescript/native` | `npm:typescript@7.1.0-beta` (`beta` channel) | `tsc` — `pnpm typecheck` / `pnpm build` |
+| `@typescript/native` | `npm:typescript@7.1.1-rc` (`rc` channel) | `tsc` — `pnpm typecheck` / `pnpm build` |
 | `typescript` | `npm:@typescript/typescript6@6.0.2` | `tsc6` — **only** typescript-eslint |
 
-typescript-eslint's peer range is still `>=4.8.4 <6.1.0`, so it **does not support TS 7**
-([upstream #10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940) is still open).
-It is not merely a declaration: the TS 7 package only exports the new `./unstable/*` API and has none
-of the classic JS API typescript-eslint needs (`createSourceFile` / `createProgram`), so widening the
-peer range alone would not make it work.
+**Why one copy is not enough (verified 2026-12-08)**: `@typescript-eslint/parser` synchronously
+`require("typescript")` at module load and reads the classic JS API (`createSourceFile` / `createProgram` /
+`SyntaxKind`…), while the TS 7 package's root export is only a version stub (`lib/version.cjs` exports
+`version` / `versionMajorMinor`); the new API lives in separate entry points such as `typescript/sync`
+and `typescript/ast`. Removing TS 6 makes lint fail with `MODULE_NOT_FOUND`; aliasing `typescript` to TS 7
+fails later with `ts.createSourceFile is not a function`.
 
 **Roadmap (two phases)**
 
-1. **Once TypeScript 7.1 stable ships**: point `@typescript/native` at `npm:typescript@7.1.x` and leave
-   the prerelease channels — still two installs, only the first moves from prerelease to stable.
+1. **Once TypeScript 7.1 stable ships**: point `@typescript/native` at `npm:typescript@7.1.x` (expected
+   `7.1.2`) and leave the prerelease channels — still two installs, only the first moves from prerelease to stable.
 2. **Once upstream supports TS 7**: retire the TS 6 line, leaving a single TypeScript. Three conditions,
-   all required: ① typescript-eslint's peer upper bound is ≥ 7; ② #10940 has landed in a stable release;
-   ③ verified locally by running `pnpm typecheck` **and** `pnpm lint` on that single TypeScript.
+   all required:
+
+   | # | Condition | Status (2026-12-08) |
+   | --- | --- | --- |
+   | ① | typescript-eslint's peer upper bound is ≥ 7 | ❌ 8.75.0 still `>=4.8.4 <6.1.0` |
+   | ② | #10940 has landed in a stable release | ❌ still open |
+   | ③ | `pnpm typecheck` **and** `pnpm lint` pass on that single TypeScript | ❌ fails both statically and at runtime |
+
+   Upstream groundwork: since 8.73.0, `parserOptions.projectService.EXPERIMENTAL_backend: 'tsgo'` can drive
+   typed linting through the TS 7.1 native backend, and since 8.74 `typescript-estree` lists
+   `@typescript/native` as an optional peer. That only swaps the *type-service backend*; rules and the
+   ESTree conversion still need the TS 6 JS API, and this project lints syntax-only (no `projectService`),
+   so it buys nothing here. The community `ts7-eslint` package rebuilds the rule layer on
+   `typescript/unstable/*` — unofficial, not recommended for the main project.
+
+> ⚠️ Until then: **upgrade TS 7 by changing `@typescript/native` only** — touching `typescript` breaks lint.
 
 > ⚠️ Until then: **upgrade TS 7 by changing `@typescript/native` only** — touching `typescript` breaks lint.
 

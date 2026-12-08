@@ -315,7 +315,7 @@ CI 分两个 job：`ci` 跑路径守卫 / i18n / 路由目录 / 单测 / lint / 
 | 层 | 选型 | 版本 |
 | --- | --- | --- |
 | 框架 | React | 19.x |
-| 语言 | TypeScript | 7.1.0-beta（原生编译器，beta 通道；lint 另走 TS 6 API 别名，见下） |
+| 语言 | TypeScript | 7.1.1-rc（原生编译器，RC 通道；lint 另走 TS 6 API 别名，见下） |
 | 构建 | Vite | 8.x |
 | 样式 | Tailwind CSS v4 + shadcn/ui（radix-nova 预设） | 4.x |
 | 组件底层 | Radix UI | 最新 |
@@ -332,20 +332,32 @@ CI 分两个 job：`ci` 跑路径守卫 / i18n / 路由目录 / 单测 / lint / 
 
 | 包名 | 实际指向 | 谁在用 |
 | --- | --- | --- |
-| `@typescript/native` | `npm:typescript@7.1.0-beta`（beta 通道） | `tsc` —— `pnpm typecheck` / `pnpm build` |
+| `@typescript/native` | `npm:typescript@7.1.1-rc`（RC 通道） | `tsc` —— `pnpm typecheck` / `pnpm build` |
 | `typescript` | `npm:@typescript/typescript6@6.0.2` | `tsc6` —— **只**给 typescript-eslint 解析用 |
 
-typescript-eslint 的 peer 范围仍是 `>=4.8.4 <6.1.0`，**不支持 TS 7**
-（上游 [typescript-eslint#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940) 仍 open）。
-不只是声明问题：TS 7 那个包只导出 `./unstable/*` 的新 API，没有 typescript-eslint 需要的经典 JS API
-（`createSourceFile` / `createProgram`），所以哪怕放宽 peer 也跑不起来。
+**为什么不能只留一份（2026-12-08 实测）**：`@typescript-eslint/parser` 在模块加载时就 `require("typescript")`
+并读经典 JS API（`createSourceFile` / `createProgram` / `SyntaxKind`…），而 TS 7 包的根导出只是版本桩
+（`lib/version.cjs` 仅导出 `version` / `versionMajorMinor`），新 API 走 `typescript/sync`、`typescript/ast`
+等独立入口。删掉 TS 6 后 lint 直接 `MODULE_NOT_FOUND`；把 `typescript` 别名指向 TS 7 则会在调用处
+`ts.createSourceFile is not a function`。
 
 **后续计划（两阶段）**
 
-1. **TS 7.1 正式版发布后**：把 `@typescript/native` 换成稳定版 `npm:typescript@7.1.x`，不再跟预发布通道 —— 此时**仍是两份**，只是第一份从 prerelease 换成 stable。
+1. **TS 7.1 正式版发布后**：把 `@typescript/native` 换成稳定版 `npm:typescript@7.1.x`（预计 `7.1.2`），
+   不再跟预发布通道 —— 此时**仍是两份**，只是第一份从 prerelease 换成 stable。
 2. **等上游支持 TS 7 后**：**逐步替换掉 TS 6 这条线**，最终只留一份 TypeScript。判据三条，缺一不可：
-   ① typescript-eslint 的 peer 上限 ≥ 7；② #10940 已合入并随 stable 发布；③ 实测用同一份 TS 跑
-   `pnpm typecheck` + `pnpm lint` 全绿（peer 只是声明，跑得通才算）。
+
+   | # | 判据 | 现状（2026-12-08） |
+   | --- | --- | --- |
+   | ① | typescript-eslint 的 peer 上限 ≥ 7 | ❌ 8.75.0 仍为 `>=4.8.4 <6.1.0` |
+   | ② | #10940 合入并随 stable 发布 | ❌ 仍 open |
+   | ③ | 同一份 TS 跑通 `pnpm typecheck` + `pnpm lint` | ❌ 静态与运行时均不成立 |
+
+   **上游已有铺垫**：8.73.0 起 `parserOptions.projectService.EXPERIMENTAL_backend: 'tsgo'` 可让 typed linting
+   走 TS 7.1 原生后端（[#12803](https://github.com/typescript-eslint/typescript-eslint/issues/12803)），
+   8.74 起 `typescript-estree` 把 `@typescript/native` 列为可选 peer。但它只替换「类型服务后端」，
+   规则层与 ESTree 转换仍依赖 TS 6 的 JS API；本项目 lint 又是纯语法（未开 `projectService`），暂用不上。
+   社区包 `ts7-eslint` 直接在 `typescript/unstable/*` 上重建规则层，非官方，不建议上主项目。
 
 > ⚠️ 在那之前：**升级 TS 7 只动 `@typescript/native`，不要动 `typescript`** —— 后者一动，eslint 立刻挂。
 
