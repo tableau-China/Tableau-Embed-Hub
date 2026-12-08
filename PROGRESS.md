@@ -1,6 +1,6 @@
 # Tableau Embed Hub 项目进度（PROGRESS）
 
-> 更新于 2026-11-29 ｜ **本文档一切命令与路径均以「仓库根目录」为基准**（本仓库在多台 Mac 上各有一份工作副本，
+> 更新于 2026-12-08 ｜ **本文档一切命令与路径均以「仓库根目录」为基准**（本仓库在多台 Mac 上各有一份工作副本，
 > 各自绝对路径不同，一律不入库、不写进文档 —— 换机器时照抄这里的命令不会失效）。
 
 ## 项目概况
@@ -11,10 +11,17 @@
 - **多机副本**：本仓库在**多台 Mac 上各有一份工作副本**（同一远端 `origin/main`，内容一致），各自的绝对路径不同。
   文档一律不写机器绝对路径：命令都在**仓库根目录**下执行即可；「上次是在哪台机器改的」这类信息对复现没有价值，
   写进文档只会让另一台机器上的人误以为目录失效（本节曾踩过这个坑，2026-10-11 订正）。
-- **版本记录**：每个版本的变更/问题/待办记入 **CHANGELOG.md**（含版本对照表）；版本号需与 package.json、侧边栏显示、PROGRESS.md 交叉核对（当前 **0.17.1**）。
+- **版本记录**：每个版本的变更/问题/待办记入 **CHANGELOG.md**（含版本对照表）；版本号需与 package.json、侧边栏显示、PROGRESS.md 交叉核对（当前 **0.17.2**）。
 - **项目更名**（2026-10-09）：`shadcn-admin-cn` → 仓库/包名 **`tableau-embed-hub`**、显示名 **`Tableau Embed Hub`**（主打「Tableau 嵌入可视化」，品牌唯一来源仍是 `src/config/app.ts`）。localStorage 前缀同步改为 `tableau-embed-hub`，旧 key 保留并由 `src/lib/storage-migration.ts` 一次性迁移；细节见 CHANGELOG.md 的 `0.13.0` / `0.13.1` 节。
 
 ---
+
+## ✅ v0.17.2 — TypeScript 7.1.1-rc 与依赖巡检升级（2026-12-08）
+
+- **TS 7 编译器切 RC 通道**：`@typescript/native` 由 `typescript@7.1.0-beta` 升到 `7.1.1-rc`（7.1 RC 于 2026-12-04 发布，功能已冻结，官方称两周内出正式版 `7.1.2`）。`typescript`（`@typescript/typescript6@6.0.2`，供 typescript-eslint 解析）保持不动。
+- **依赖巡检**：15 个包升到最新 —— TanStack 三件套 5.108.7、react-router 1.171.0 / router-plugin 1.170.1、eslint 10.16.0、vite 8.4.2、typescript-eslint 8.75.0、jose 6.3.1、radix-ui 1.8.4、globals 17.15.0、tailwind-merge 3.7.3、geist 5.3.1、lucide-react 1.89.0、shadcn 4.24.1；`@types/node` 维持 24 线；i18next / react-i18next 两个 major 暂缓。
+- **两份 TypeScript 的边界写实**：README 中英文补「阶段 2」三条判据现状与 2026-12-08 实测（parser 加载即 `require("typescript")`、TS 7 根导出只有版本桩），结论是 TS 6 线暂不能删。
+- **验证**：`tsc -b --force` / `tsc6 -b --force` 双线 0 error；`lint` 0 error（32 个既有 warning）；144 用例全过；`build` 成功；`pnpm install --frozen-lockfile` 通过。
 
 ## ✅ v0.17.1 — 导航重组、首页视觉与模板体验收口（2026-11-29）
 
