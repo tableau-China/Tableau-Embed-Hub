@@ -156,6 +156,16 @@ export const ROUTE_CATALOG = [
     labelKey: 'nav.candles',
     defaultRoles: ['team-admin', 'analyst', 'viewer'],
   },
+  {
+    // 科创50 成份股收盘一览：50 家成份股最近交易日的收盘快照（东方财富公开接口）。
+    // 只读页面，默认对三个团队岗位开放。
+    key: 'page.star50',
+    to: '/t/$teamSlug/star50',
+    scope: 'team',
+    group: 'general',
+    labelKey: 'nav.star50',
+    defaultRoles: ['team-admin', 'analyst', 'viewer'],
+  },
   /* —— 跨团队页面（无 slug）：按全局身份求值 —— */
   {
     // AI 对话页：模板作为「AI 应用起点」的样板页。

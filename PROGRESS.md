@@ -1,6 +1,6 @@
 # Tableau Embed Hub 项目进度（PROGRESS）
 
-> 更新于 2026-12-08 ｜ **本文档一切命令与路径均以「仓库根目录」为基准**（本仓库在多台 Mac 上各有一份工作副本，
+> 更新于 2026-12-19 ｜ **本文档一切命令与路径均以「仓库根目录」为基准**（本仓库在多台 Mac 上各有一份工作副本，
 > 各自绝对路径不同，一律不入库、不写进文档 —— 换机器时照抄这里的命令不会失效）。
 
 ## 项目概况
@@ -15,6 +15,21 @@
 - **项目更名**（2026-10-09）：`shadcn-admin-cn` → 仓库/包名 **`tableau-embed-hub`**、显示名 **`Tableau Embed Hub`**（主打「Tableau 嵌入可视化」，品牌唯一来源仍是 `src/config/app.ts`）。localStorage 前缀同步改为 `tableau-embed-hub`，旧 key 保留并由 `src/lib/storage-migration.ts` 一次性迁移；细节见 CHANGELOG.md 的 `0.13.0` / `0.13.1` 节。
 
 ---
+
+## 🔧 2026-12-19 — 新增「科创50」成份股收盘一览页
+
+团队作用域新页面 `/t/{slug}/star50`，归入「可视化 Demo」子菜单（权限键 `page.star50`，三个团队岗位默认可见）。
+
+- **数据**：东方财富数据中心 `RPT_INDEX_TS_COMPONENT`（`filter=(TYPE="4")` + `quoteColumns`）一次返回
+  50 家成份股、权重、行业与最近交易日收盘快照（`MAXTRADEDATE`）；指数日线复用腾讯
+  `fetchStockKline('sh000688', 30)` 只做头部摘要，失败时降级为 null，不影响个股表。
+- **页面**：指数摘要（点位、涨跌、30 日 SVG 走势）、涨跌分布、合计成交额与领涨/领跌；
+  14 列可排序的成份股表，支持搜索名称/代码/行业、涨跌方向筛选与列显隐
+  （振幅 / 市盈率 / 总市值默认收在「视图选项」）；企业名称直达既有 K 线页。
+- **刷新**：`staleTime: 0` + `refetchOnMount: 'always'` + `refetchOnWindowFocus: true`，
+  每次进入页面或切回标签页都会重新拉取；成份股请求另加 `cache: 'no-store'` 绕开浏览器 HTTP 缓存。
+- **验证**：`star50-api.test.ts` 12 例；真实 Chrome 验证 50 行渲染、搜索/筛选/排序/视图选项/三语/390px 窄屏；
+  `check:permissions` 15/15、`check:bundle` PASS。
 
 ## ✅ v0.17.2 — TypeScript 7.1.1-rc 与依赖巡检升级（2026-12-08）
 

@@ -39,6 +39,7 @@ import { Route as TTeamSlugIndexRouteImport } from './routes/t.$teamSlug.index'
 import { Route as TTeamSlugCandlesRouteImport } from './routes/t.$teamSlug.candles'
 import { Route as TTeamSlugFavoritesRouteImport } from './routes/t.$teamSlug.favorites'
 import { Route as TTeamSlugRecentsRouteImport } from './routes/t.$teamSlug.recents'
+import { Route as TTeamSlugStar50RouteImport } from './routes/t.$teamSlug.star50'
 import { Route as TTeamSlugStockRouteImport } from './routes/t.$teamSlug.stock'
 import { Route as TTeamSlugViewsRouteImport } from './routes/t.$teamSlug.views'
 import { Route as TTeamSlugWorkbooksRouteImport } from './routes/t.$teamSlug.workbooks'
@@ -195,6 +196,11 @@ const TTeamSlugRecentsRoute = TTeamSlugRecentsRouteImport.update({
   path: '/recents',
   getParentRoute: () => TTeamSlugRoute,
 } as any)
+const TTeamSlugStar50Route = TTeamSlugStar50RouteImport.update({
+  id: '/star50',
+  path: '/star50',
+  getParentRoute: () => TTeamSlugRoute,
+} as any)
 const TTeamSlugStockRoute = TTeamSlugStockRouteImport.update({
   id: '/stock',
   path: '/stock',
@@ -252,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/t/$teamSlug/candles': typeof TTeamSlugCandlesRoute
   '/t/$teamSlug/favorites': typeof TTeamSlugFavoritesRoute
   '/t/$teamSlug/recents': typeof TTeamSlugRecentsRoute
+  '/t/$teamSlug/star50': typeof TTeamSlugStar50Route
   '/t/$teamSlug/stock': typeof TTeamSlugStockRoute
   '/t/$teamSlug/views': typeof TTeamSlugViewsRoute
   '/t/$teamSlug/workbooks': typeof TTeamSlugWorkbooksRoute
@@ -287,6 +294,7 @@ export interface FileRoutesByTo {
   '/t/$teamSlug/candles': typeof TTeamSlugCandlesRoute
   '/t/$teamSlug/favorites': typeof TTeamSlugFavoritesRoute
   '/t/$teamSlug/recents': typeof TTeamSlugRecentsRoute
+  '/t/$teamSlug/star50': typeof TTeamSlugStar50Route
   '/t/$teamSlug/stock': typeof TTeamSlugStockRoute
   '/t/$teamSlug/views': typeof TTeamSlugViewsRoute
   '/t/$teamSlug/workbooks': typeof TTeamSlugWorkbooksRoute
@@ -325,6 +333,7 @@ export interface FileRoutesById {
   '/t/$teamSlug/candles': typeof TTeamSlugCandlesRoute
   '/t/$teamSlug/favorites': typeof TTeamSlugFavoritesRoute
   '/t/$teamSlug/recents': typeof TTeamSlugRecentsRoute
+  '/t/$teamSlug/star50': typeof TTeamSlugStar50Route
   '/t/$teamSlug/stock': typeof TTeamSlugStockRoute
   '/t/$teamSlug/views': typeof TTeamSlugViewsRoute
   '/t/$teamSlug/workbooks': typeof TTeamSlugWorkbooksRoute
@@ -364,6 +373,7 @@ export interface FileRouteTypes {
     | '/t/$teamSlug/candles'
     | '/t/$teamSlug/favorites'
     | '/t/$teamSlug/recents'
+    | '/t/$teamSlug/star50'
     | '/t/$teamSlug/stock'
     | '/t/$teamSlug/views'
     | '/t/$teamSlug/workbooks'
@@ -399,6 +409,7 @@ export interface FileRouteTypes {
     | '/t/$teamSlug/candles'
     | '/t/$teamSlug/favorites'
     | '/t/$teamSlug/recents'
+    | '/t/$teamSlug/star50'
     | '/t/$teamSlug/stock'
     | '/t/$teamSlug/views'
     | '/t/$teamSlug/workbooks'
@@ -436,6 +447,7 @@ export interface FileRouteTypes {
     | '/t/$teamSlug/candles'
     | '/t/$teamSlug/favorites'
     | '/t/$teamSlug/recents'
+    | '/t/$teamSlug/star50'
     | '/t/$teamSlug/stock'
     | '/t/$teamSlug/views'
     | '/t/$teamSlug/workbooks'
@@ -681,6 +693,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TTeamSlugRecentsRouteImport
       parentRoute: typeof TTeamSlugRoute
     }
+    '/t/$teamSlug/star50': {
+      id: '/t/$teamSlug/star50'
+      path: '/star50'
+      fullPath: '/t/$teamSlug/star50'
+      preLoaderRoute: typeof TTeamSlugStar50RouteImport
+      parentRoute: typeof TTeamSlugRoute
+    }
     '/t/$teamSlug/stock': {
       id: '/t/$teamSlug/stock'
       path: '/stock'
@@ -740,6 +759,7 @@ interface TTeamSlugRouteChildren {
   TTeamSlugCandlesRoute: typeof TTeamSlugCandlesRoute
   TTeamSlugFavoritesRoute: typeof TTeamSlugFavoritesRoute
   TTeamSlugRecentsRoute: typeof TTeamSlugRecentsRoute
+  TTeamSlugStar50Route: typeof TTeamSlugStar50Route
   TTeamSlugStockRoute: typeof TTeamSlugStockRoute
   TTeamSlugViewsRoute: typeof TTeamSlugViewsRoute
   TTeamSlugWorkbooksRoute: typeof TTeamSlugWorkbooksRoute
@@ -752,6 +772,7 @@ const TTeamSlugRouteChildren: TTeamSlugRouteChildren = {
   TTeamSlugCandlesRoute: TTeamSlugCandlesRoute,
   TTeamSlugFavoritesRoute: TTeamSlugFavoritesRoute,
   TTeamSlugRecentsRoute: TTeamSlugRecentsRoute,
+  TTeamSlugStar50Route: TTeamSlugStar50Route,
   TTeamSlugStockRoute: TTeamSlugStockRoute,
   TTeamSlugViewsRoute: TTeamSlugViewsRoute,
   TTeamSlugWorkbooksRoute: TTeamSlugWorkbooksRoute,
