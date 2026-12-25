@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml/badge.svg)](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-0.17.3-informational.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.19.0-informational.svg)](./CHANGELOG.md)
 [![React 19](https://img.shields.io/badge/React-19-087ea4.svg)](https://react.dev)
 [![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178c6.svg)](https://www.typescriptlang.org)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8.svg)](https://tailwindcss.com)
@@ -153,6 +153,11 @@ VITE_API_MODE=http pnpm dev
 > **Views 的落点**：点侧边栏 **Views**、或直接打开 `/t/{slug}/views`（不带参数）时，先落到**上次打开的视图**；
 > 解析不到就用固定兜底视图 `VITE_TABLEAU_FALLBACK_VIEW`（缺省是演示站点上的 `Superstore/Overview`）。
 > 带 `?workbook=` / `?view=` 参数的链接仍按参数打开（旧链接行为不变）。
+
+> **按登录人隔离 Tableau 权限（v0.18.0 起）**：在 `/users` 给应用用户绑定 Tableau Server / Cloud 站点登录名，
+> 之后该用户访问工作簿、视图和嵌入内容时 JWT `sub` 使用绑定值，由 Tableau 按该用户的站点权限放行；
+> 未绑定则回退 `VITE_TABLEAU_EMBED_USER`。生产环境建议切 `VITE_API_MODE=http` 由服务端签发 JWT，
+> 详见 [docs/tableau-user-binding.md](./docs/tableau-user-binding.md)。
 
 ## 核心能力
 

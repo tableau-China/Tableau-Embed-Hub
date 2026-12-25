@@ -15,6 +15,8 @@ import {
 } from '../types.js'
 
 const USERNAME_RE = /^[A-Za-z0-9_.@-]{2,64}$/
+/** Tableau Server / Cloud 登录名：邮箱、纯用户名或 DOMAIN\user */
+const TABLEAU_USERNAME_RE = /^[A-Za-z0-9_.@\\-]{2,128}$/
 const roleSchema = z.enum(['team-admin', 'analyst', 'viewer'])
 const statusSchema = z.enum(['active', 'disabled'])
 const emailSchema = z
@@ -33,6 +35,7 @@ const createUserSchema = z.object({
   teamId: z.number().int().positive().optional(),
   role: roleSchema.default('viewer'),
   departmentId: z.number().int().positive().optional(),
+  tableauUsername: z.string().trim().regex(TABLEAU_USERNAME_RE, 'Tableau 登录名格式不正确').nullable().optional(),
 })
 
 const patchUserSchema = z
@@ -43,6 +46,7 @@ const patchUserSchema = z
     isSystemAdmin: z.boolean().optional(),
     status: statusSchema.optional(),
     departmentId: z.number().int().positive().nullable().optional(),
+    tableauUsername: z.string().trim().regex(TABLEAU_USERNAME_RE, 'Tableau 登录名格式不正确').nullable().optional(),
     currentPassword: z.string().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, '没有要更新的字段')
@@ -112,9 +116,9 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
 
         const userResult = await client.query<DbUserRow>(
           `insert into core.users
-             (username, name, email, initials, is_system_admin, status, password_updated_at, department_id)
-           values ($1, $2, $3, $4, $5, $6, $7, $8)
-           returning *`,
+              (username, name, email, initials, is_system_admin, status, password_updated_at, department_id, tableau_username)
+            values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            returning *`,
           [
             body.username,
             body.name,
@@ -124,6 +128,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
             body.status,
             body.password ? new Date() : null,
             departmentId,
+            body.tableauUsername ?? null,
           ],
         )
         const user = userResult.rows[0]!
@@ -144,6 +149,10 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       })
     } catch (error) {
       if ((error as { code?: string }).code === '23505') {
+        const constraint = (error as { constraint?: string }).constraint
+        if (constraint === 'users_tableau_username_lower_uidx') {
+          throw conflict('tableau_username_taken', '该 Tableau 用户已绑定到其它账号')
+        }
         throw conflict('username_taken', '登录名已被占用')
       }
       throw error
@@ -156,82 +165,97 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
     const me = request.currentUser
     if (!me) throw unauthorized()
 
-    const updated = await withTransaction(async (client) => {
-      const targetResult = await client.query<DbUserRow>(
-        'select * from core.users where id = $1 for update',
-        [id],
-      )
-      const target = targetResult.rows[0]
-      if (!target) throw notFound('用户不存在')
-
-      const isSelf = target.id === me.id
-      const isAdmin = me.isSystemAdmin
-
-      if (!isAdmin && !isSelf) throw forbidden('只能修改自己的资料')
-      if (
-        !isAdmin &&
-        (body.isSystemAdmin !== undefined ||
-          body.status !== undefined ||
-          body.departmentId !== undefined)
-      ) {
-        throw forbidden('只有系统管理员可以修改账号状态、系统管理员身份或所属部门')
-      }
-
-      // 登录名只允许本人带着口令改；管理员侧表单不提供这个字段
-      if (body.username !== undefined) {
-        if (!isSelf) throw forbidden('登录名只能由本人修改')
-        if (body.currentPassword !== config.demoPassword) {
-          throw forbidden('当前口令不正确，无法修改登录名')
-        }
-      }
-
-      if (body.status === 'disabled' && isSelf) {
-        throw conflict('cannot_freeze_self', '不能冻结自己')
-      }
-
-      const losesAdmin =
-        target.is_system_admin &&
-        (body.isSystemAdmin === false || body.status === 'disabled')
-      if (losesAdmin && (await countOtherActiveAdmins(client, target.id)) === 0) {
-        throw conflict('last_admin', '不能移除或冻结最后一个可用的系统管理员')
-      }
-
-      const assignments: string[] = []
-      const values: unknown[] = []
-      const set = (column: string, value: unknown) => {
-        assignments.push(`${column} = $${values.length + 1}`)
-        values.push(value)
-      }
-
-      if (body.username !== undefined) set('username', body.username)
-      if (body.name !== undefined) {
-        set('name', body.name)
-        set('initials', initialsOf(body.name))
-      }
-      if (body.email !== undefined) set('email', body.email)
-      if (body.isSystemAdmin !== undefined) set('is_system_admin', body.isSystemAdmin)
-      if (body.status !== undefined) set('status', body.status)
-      if (body.departmentId !== undefined) {
-        const departmentId = body.departmentId ?? (await unassignedDepartmentId(client))
-        if (departmentId === null) {
-          throw conflict('no_department', '还没有默认部门，请先执行部门迁移')
-        }
-        const departmentResult = await client.query<{ id: number }>(
-          'select id from core.departments where id = $1',
-          [departmentId],
+    let updated: DbUserRow
+    try {
+      updated = await withTransaction(async (client) => {
+        const targetResult = await client.query<DbUserRow>(
+          'select * from core.users where id = $1 for update',
+          [id],
         )
-        if (!departmentResult.rows[0]) throw notFound('部门不存在')
-        set('department_id', departmentId)
-      }
-      if (assignments.length === 0) return target
+        const target = targetResult.rows[0]
+        if (!target) throw notFound('用户不存在')
 
-      values.push(id)
-      const result = await client.query<DbUserRow>(
-        `update core.users set ${assignments.join(', ')} where id = $${values.length} returning *`,
-        values,
-      )
-      return result.rows[0]!
-    })
+        const isSelf = target.id === me.id
+        const isAdmin = me.isSystemAdmin
+
+        if (!isAdmin && !isSelf) throw forbidden('只能修改自己的资料')
+        if (
+          !isAdmin &&
+          (body.isSystemAdmin !== undefined ||
+            body.status !== undefined ||
+            body.departmentId !== undefined ||
+            body.tableauUsername !== undefined)
+        ) {
+          throw forbidden('只有系统管理员可以修改账号状态、系统管理员身份、所属部门或 Tableau 绑定')
+        }
+
+        // 登录名只允许本人带着口令改；管理员侧表单不提供这个字段
+        if (body.username !== undefined) {
+          if (!isSelf) throw forbidden('登录名只能由本人修改')
+          if (body.currentPassword !== config.demoPassword) {
+            throw forbidden('当前口令不正确，无法修改登录名')
+          }
+        }
+
+        if (body.status === 'disabled' && isSelf) {
+          throw conflict('cannot_freeze_self', '不能冻结自己')
+        }
+
+        const losesAdmin =
+          target.is_system_admin &&
+          (body.isSystemAdmin === false || body.status === 'disabled')
+        if (losesAdmin && (await countOtherActiveAdmins(client, target.id)) === 0) {
+          throw conflict('last_admin', '不能移除或冻结最后一个可用的系统管理员')
+        }
+
+        const assignments: string[] = []
+        const values: unknown[] = []
+        const set = (column: string, value: unknown) => {
+          assignments.push(`${column} = $${values.length + 1}`)
+          values.push(value)
+        }
+
+        if (body.username !== undefined) set('username', body.username)
+        if (body.name !== undefined) {
+          set('name', body.name)
+          set('initials', initialsOf(body.name))
+        }
+        if (body.email !== undefined) set('email', body.email)
+        if (body.isSystemAdmin !== undefined) set('is_system_admin', body.isSystemAdmin)
+        if (body.status !== undefined) set('status', body.status)
+        if (body.departmentId !== undefined) {
+          const departmentId = body.departmentId ?? (await unassignedDepartmentId(client))
+          if (departmentId === null) {
+            throw conflict('no_department', '还没有默认部门，请先执行部门迁移')
+          }
+          const departmentResult = await client.query<{ id: number }>(
+            'select id from core.departments where id = $1',
+            [departmentId],
+          )
+          if (!departmentResult.rows[0]) throw notFound('部门不存在')
+          set('department_id', departmentId)
+        }
+        if (body.tableauUsername !== undefined) {
+          set('tableau_username', body.tableauUsername)
+        }
+        if (assignments.length === 0) return target
+
+        values.push(id)
+        const result = await client.query<DbUserRow>(
+          `update core.users set ${assignments.join(', ')} where id = $${values.length} returning *`,
+          values,
+        )
+        return result.rows[0]!
+      })
+    } catch (error) {
+      if (
+        (error as { code?: string }).code === '23505' &&
+        (error as { constraint?: string }).constraint === 'users_tableau_username_lower_uidx'
+      ) {
+        throw conflict('tableau_username_taken', '该 Tableau 用户已绑定到其它账号')
+      }
+      throw error
+    }
 
     return { user: toApiUser(updated) }
   })

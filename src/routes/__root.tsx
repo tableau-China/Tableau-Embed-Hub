@@ -25,6 +25,8 @@ import { useOrgStore } from '@/stores/org-store'
 declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     layout?: 'shell' | 'bare'
+    /** 默认显示 Header；沉浸页（如视图页）可隐藏，让页面自己的顶栏占满顶部 */
+    header?: 'visible' | 'hidden'
   }
 }
 
@@ -37,6 +39,9 @@ export const Route = createRootRoute({
 function RootComponent() {
   const bare = useRouterState({
     select: (s) => s.matches.some((m) => m.staticData?.layout === 'bare'),
+  })
+  const headerHidden = useRouterState({
+    select: (s) => s.matches.some((m) => m.staticData?.header === 'hidden'),
   })
   const authStatus = useOrgStore((s) => s.authStatus)
   const bootstrap = useOrgStore((s) => s.bootstrap)
@@ -75,7 +80,7 @@ function RootComponent() {
           滚动（Table 自带 overflow-x-auto），页面宽度在所有页面上保持一致。
           页面级宽度约定见 components/page-container.tsx。 */}
       <SidebarInset className="min-w-0">
-        <Header />
+        {!headerHidden && <Header />}
         {/* min-w-0 是必须的：<main> 是 flex 子项，默认 min-width:auto 会取「内容的最小宽度」，
             于是一个宽表格（TableHead/TableCell 默认 whitespace-nowrap）就能把整页撑得比视口还宽
             —— 表现为底部横向滚动条、且各页面宽度不一。加上它以后，过宽的内容被限制在**卡片内部**

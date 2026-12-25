@@ -9,6 +9,7 @@ import { departmentRoutes } from './routes/departments.js'
 import { orgRoutes } from './routes/org.js'
 import { teamRoutes } from './routes/teams.js'
 import { userRoutes } from './routes/users.js'
+import { tableauTokenRoutes } from './routes/tableau-token.js'
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -49,6 +50,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(userRoutes)
   await app.register(teamRoutes)
   await app.register(departmentRoutes)
+  await app.register(tableauTokenRoutes)
 
   return app
 }

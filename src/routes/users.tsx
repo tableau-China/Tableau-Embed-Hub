@@ -7,6 +7,7 @@ import {
   CircleCheck,
   Info,
   KeyRound,
+  Link2,
   Pencil,
   Plus,
   SearchX,
@@ -44,6 +45,7 @@ import {
 } from '@/components/data-table'
 import type { SortingState } from '@tanstack/react-table'
 import { TeamLogo } from '@/components/org/team-logo'
+import { TableauBindingDialog } from '@/components/org/tableau-binding-dialog'
 import { ResetPasswordDialog } from '@/components/org/reset-password-dialog'
 import { UserFormDialog, UserTeamsDialog } from '@/components/org/user-dialogs'
 import { useCan } from '@/hooks/use-permissions'
@@ -109,6 +111,7 @@ function UsersPage() {
 
   const [formOpen, setFormOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<OrgUser | null>(null)
+  const [bindingUser, setBindingUser] = useState<OrgUser | null>(null)
   const [teamsUser, setTeamsUser] = useState<OrgUser | null>(null)
   const [passwordUser, setPasswordUser] = useState<OrgUser | null>(null)
   const [deletingUser, setDeletingUser] = useState<OrgUser | null>(null)
@@ -176,6 +179,7 @@ function UsersPage() {
         if (id === 'name') cmp = a.name.localeCompare(b.name)
         else if (id === 'username') cmp = a.username.localeCompare(b.username)
         else if (id === 'email') cmp = a.email.localeCompare(b.email)
+        else if (id === 'tableau') cmp = (a.tableauUsername ?? '').localeCompare(b.tableauUsername ?? '')
         else if (id === 'status') cmp = a.status.localeCompare(b.status)
         else if (id === 'role') cmp = Number(a.isSystemAdmin) - Number(b.isSystemAdmin)
         if (cmp !== 0) return desc ? -cmp : cmp
@@ -316,6 +320,24 @@ function UsersPage() {
           ),
       },
       {
+        id: 'tableau',
+        accessorFn: (user) => user.tableauUsername ?? '',
+        enableSorting: true,
+        meta: { displayName: t('users.tableau') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('users.tableau')} />
+        ),
+        cell: ({ row }) =>
+          row.original.tableauUsername ? (
+            <Badge variant="secondary" className="max-w-full font-mono font-normal">
+              <Link2 className="mr-1 size-3 shrink-0" />
+              <span className="truncate">{row.original.tableauUsername}</span>
+            </Badge>
+          ) : (
+            <span className="text-sm text-muted-foreground">{t('users.unbound')}</span>
+          ),
+      },
+      {
         id: 'status',
         accessorKey: 'status',
         enableSorting: true,
@@ -449,6 +471,17 @@ function UsersPage() {
                 onClick={() => setTeamsUser(user)}
               >
                 <Users className="size-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                aria-label={t('users.bindTableau')}
+                title={t('users.bindTableau')}
+                data-user-bind-tableau={user.username}
+                onClick={() => setBindingUser(user)}
+              >
+                <Link2 className="size-4" />
               </Button>
               <Button
                 variant="ghost"
@@ -601,6 +634,17 @@ function UsersPage() {
           open
           onOpenChange={(open) => {
             if (!open) setTeamsUser(null)
+          }}
+        />
+      )}
+      {/* 用户 ↔ Tableau 站点用户绑定 */}
+      {bindingUser && (
+        <TableauBindingDialog
+          key={bindingUser.id}
+          user={bindingUser}
+          open
+          onOpenChange={(open) => {
+            if (!open) setBindingUser(null)
           }}
         />
       )}

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/components/ui/sonner'
-import { AlertCircle, ArrowLeft, Copy, ExternalLink, Info, Star } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ChevronRight, Copy, ExternalLink, Info, Star } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,8 +21,11 @@ import {
 } from '@/features/tableau/lib/tableau-api'
 import { addRecent, getRecents, isFavorite, toggleFavorite, useFavorites } from '@/features/tableau/lib/view-store'
 import { resolveInitialViewSearch } from '@/features/tableau/lib/view-entry'
+import { tableauQueryKey } from '@/features/tableau/lib/tableau-subject'
 
 export const Route = createFileRoute('/t/$teamSlug/views')({
+  /** 沉浸视图页：隐藏全局 Header（标题/搜索/工具），只保留页面自己的顶部路径栏 */
+  staticData: { header: 'hidden' },
   validateSearch: (search: Record<string, unknown>) => ({
     workbook: typeof search.workbook === 'string' ? search.workbook : undefined,
     view: typeof search.view === 'string' ? search.view : undefined,
@@ -46,7 +49,7 @@ function ViewsPage() {
     isLoading: workbooksLoading,
     refetch: refetchWorkbooks,
   } = useQuery({
-    queryKey: ['tableau', 'workbooks'],
+    queryKey: tableauQueryKey('workbooks'),
     queryFn: fetchWorkbooks,
     retry: 1,
     refetchOnWindowFocus: false,
@@ -59,7 +62,7 @@ function ViewsPage() {
     isLoading: viewDetailLoading,
     refetch: refetchViewDetail,
   } = useQuery({
-    queryKey: ['tableau', 'view-detail', view],
+    queryKey: tableauQueryKey('view-detail', view),
     queryFn: () => fetchViewDetail(view!),
     enabled: !!view && isUuid(view) && !workbook,
     retry: 1,
@@ -93,7 +96,7 @@ function ViewsPage() {
     isLoading: viewsLoading,
     refetch: refetchViews,
   } = useQuery({
-    queryKey: ['tableau', 'views', selectedWorkbook?.id],
+    queryKey: tableauQueryKey('views', selectedWorkbook?.id),
     queryFn: () => fetchWorkbookViews(selectedWorkbook!.id),
     enabled: !!selectedWorkbook?.id && !viewDetail,
     retry: 1,
@@ -225,6 +228,8 @@ function ViewsPage() {
       ? buildViewUrl(selectedWorkbook.name, selectedView.name)
       : ''
 
+  const backSearch = selectedWorkbook ? { workbook: selectedWorkbook.id } : {}
+
   const onCopyUrl = async () => {
     if (!tableauUrl) return
     try {
@@ -236,66 +241,110 @@ function ViewsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          {/*
-            视图名与工作簿名**同一行**（不再各占一行）：一行能放下时就别用两行，
-            标题区更紧凑。两者都可以截断（min-w-0 + truncate），星标不参与压缩（shrink-0）。
-          */}
-          <div className="flex min-w-0 items-center gap-2">
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="-ml-2 size-8 shrink-0 p-0 text-muted-foreground"
-            >
+    /* 对齐 Tableau Server 视图页：唯一顶部路径栏 + 全高画布（全局 Header 已隐藏） */
+    <div className="-m-2 flex h-svh flex-col md:-m-4">
+      <div className="flex h-14 shrink-0 items-center gap-1 border-b bg-background px-2 text-sm">
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          className="size-8 shrink-0 text-muted-foreground"
+        >
+          <Link
+            to="/t/$teamSlug/workbooks"
+            params={{ teamSlug }}
+            search={backSearch}
+            aria-label={t('views.backToWorkbooks')}
+            title={t('views.backToWorkbooks')}
+          >
+            <ArrowLeft className="size-4" />
+          </Link>
+        </Button>
+
+        {/* 面包屑：工作簿 › 项目 › 工作簿 › 当前视图（与 Tableau 一致） */}
+        <nav aria-label={t('views.breadcrumb')} className="flex min-w-0 items-center gap-1 text-muted-foreground">
+          <Link
+            to="/t/$teamSlug/workbooks"
+            params={{ teamSlug }}
+            search={{}}
+            className="shrink-0 hover:text-foreground"
+          >
+            {t('workbooks.browseTitle')}
+          </Link>
+          {selectedWorkbook?.projectName && (
+            <>
+              <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
               <Link
                 to="/t/$teamSlug/workbooks"
                 params={{ teamSlug }}
-                aria-label={t('views.backToWorkbooks')}
-                title={t('views.backToWorkbooks')}
+                search={{ project: selectedWorkbook.projectId || selectedWorkbook.projectName }}
+                className="max-w-[160px] truncate hover:text-foreground"
               >
-                <ArrowLeft className="size-4" />
+                {selectedWorkbook.projectName}
               </Link>
-            </Button>
-            <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight">
-              {selectedView?.name ?? t('views.title')}
-            </h1>
-            <span className="min-w-0 truncate text-muted-foreground text-sm">
-              {selectedWorkbook ? selectedWorkbook.name : t('views.subtitle')}
-            </span>
-            {/* 收藏开关：紧跟在工作簿名右侧（原来在最右侧的按钮组里，离标题太远） */}
-            {selectedWorkbook && selectedView && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-8 shrink-0"
-                onClick={onToggleFavorite}
-                aria-label={favorited ? t('views.unfavorite') : t('views.favorite')}
-                title={favorited ? t('views.unfavorite') : t('views.favorite')}
-              >
-                <Star className={favorited ? 'fill-amber-400 text-amber-400' : ''} />
-              </Button>
-            )}
-          </div>
-          {(workbooksError || viewsError || viewDetailError) && (
-            <p className="flex items-center gap-1 text-xs text-destructive">
-              <AlertCircle className="size-3" />
-              {t('views.loadError')}
-              <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={onRetry}>
-                {t('views.retry')}
-              </Button>
-            </p>
+            </>
           )}
-        </div>
+          {selectedWorkbook && (
+            <>
+              <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
+              <Link
+                to="/t/$teamSlug/workbooks"
+                params={{ teamSlug }}
+                search={{ workbook: selectedWorkbook.id }}
+                className="max-w-[220px] truncate hover:text-foreground"
+              >
+                {selectedWorkbook.name}
+              </Link>
+            </>
+          )}
+          <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate font-medium text-foreground">
+            {selectedView?.name ?? t('views.title')}
+          </span>
+        </nav>
 
-        <div className="flex shrink-0 items-center gap-2">
+        {selectedWorkbook && selectedView && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 shrink-0"
+            onClick={onToggleFavorite}
+            aria-label={favorited ? t('views.unfavorite') : t('views.favorite')}
+            title={favorited ? t('views.unfavorite') : t('views.favorite')}
+          >
+            <Star className={favorited ? 'fill-amber-400 text-amber-400' : ''} />
+          </Button>
+        )}
+
+        {(workbooksError || viewsError || viewDetailError) && (
+          <span className="ml-2 flex shrink-0 items-center gap-1 text-xs text-destructive">
+            <AlertCircle className="size-3" />
+            {t('views.loadError')}
+            <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={onRetry}>
+              {t('views.retry')}
+            </Button>
+          </span>
+        )}
+
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          {tableauUrl && (
+            <Button asChild variant="ghost" size="icon" className="size-8 text-muted-foreground">
+              <a
+                href={tableauUrl}
+                target="_blank"
+                rel="noreferrer"
+                title={t('views.openInTableau')}
+                aria-label={t('views.openInTableau')}
+              >
+                <ExternalLink className="size-4" />
+              </a>
+            </Button>
+          )}
           {/* 信息弹层：当前视图在 Tableau 上的 URL（可复制）+ 手动 URL 兜底 */}
           <Popover>
             <PopoverTrigger asChild>
               <Button
-                variant="outline"
+                variant="ghost"
                 size="icon"
                 className="size-8 text-muted-foreground"
                 title={t('views.tableauUrl')}
@@ -309,11 +358,6 @@ function ViewsPage() {
                 <div className="grid gap-1.5">
                   <Label>{t('views.tableauUrl')}</Label>
                   <div className="flex items-start gap-1.5">
-                    {/*
-                      两处必须：① **换行**显示（原来 truncate 只留一行，长 URL 会顶出下边框）；
-                      ② 它本身是链接，点击在新标签页打开该视图（跳转与右侧的复制按钮并存）。
-                      链接里带上外链图标，否则"能点"这件事没有任何视觉线索。
-                    */}
                     {tableauUrl ? (
                       <a
                         href={tableauUrl}
@@ -359,11 +403,12 @@ function ViewsPage() {
               </div>
             </PopoverContent>
           </Popover>
-
         </div>
       </div>
 
-      <TableauEmbed src={embedSrc} />
+      <div className="min-h-0 flex-1">
+        <TableauEmbed src={embedSrc} className="size-full rounded-none border-0" />
+      </div>
     </div>
   )
 }

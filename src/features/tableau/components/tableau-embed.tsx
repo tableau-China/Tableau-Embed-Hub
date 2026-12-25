@@ -7,6 +7,7 @@ import { TABLEAU_CONFIG } from '@/features/tableau/config'
 import { logger } from '@/lib/logger'
 import { cn } from '@/lib/utils'
 import { createTableauJwt } from '@/features/tableau/lib/tableau-jwt'
+import { useTableauSubject } from '@/features/tableau/lib/tableau-subject'
 
 type EmbedStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -22,20 +23,25 @@ type EmbedStatus = 'idle' | 'loading' | 'ready' | 'error'
  */
 export function TableauEmbed({ src, className }: { src?: string; className?: string }) {
   const { t } = useTranslation()
+  const subject = useTableauSubject()
   const embedRef = useRef<HTMLDivElement>(null)
   const vizRef = useRef<TableauViz | null>(null)
   const tokenRef = useRef<string | null>(null)
-  const [token, setToken] = useState<string | null>(null)
+  const [token, setToken] = useState<{ sub: string; value: string } | null>(null)
   const [status, setStatus] = useState<EmbedStatus>('idle')
   const [error, setError] = useState<string | null>(null)
 
-  // 令牌生成 + 定时刷新
+  // 令牌生成 + 定时刷新；切换登录人 / Tableau 绑定时立刻用新 sub 重签
   useEffect(() => {
     let alive = true
     const refresh = async () => {
       try {
-        const tkn = await createTableauJwt(['tableau:views:embed', 'tableau:content:read'])
-        if (alive) setToken(tkn)
+        const tkn = await createTableauJwt(
+          ['tableau:views:embed', 'tableau:content:read'],
+          undefined,
+          subject,
+        )
+        if (alive) setToken({ sub: subject.sub, value: tkn })
       } catch (err) {
         logger.error('[Tableau] token refresh failed:', err)
       }
@@ -46,17 +52,19 @@ export function TableauEmbed({ src, className }: { src?: string; className?: str
       alive = false
       window.clearInterval(id)
     }
-  }, [])
+  }, [subject])
 
   // token 变化：记录到 ref；若 viz 已存在则仅热更新属性，不重建（避免闪烁）
   useEffect(() => {
-    tokenRef.current = token
-    if (vizRef.current && token) {
-      vizRef.current.setAttribute('token', token)
+    tokenRef.current = token?.value ?? null
+    if (vizRef.current && token && token.sub === subject.sub) {
+      vizRef.current.setAttribute('token', token.value)
     }
-  }, [token])
+  }, [token, subject.sub])
 
-  const hasToken = token !== null
+  // 只有「令牌对应的 sub == 当前登录人」时才允许创建 viz；
+  // 身份切换时 hasToken 瞬间为 false → 旧 iframe 先卸载，绝不显示上一个人的内容。
+  const hasToken = token !== null && token.sub === subject.sub
 
   // src/token 就绪：创建 v3 组件（hasToken 翻转只发生一次，token 刷新不会重建 viz）
   useEffect(() => {
@@ -72,8 +80,8 @@ export function TableauEmbed({ src, className }: { src?: string; className?: str
     const viz = new TableauViz()
     viz.setAttribute('src', src)
     if (tokenRef.current) viz.setAttribute('token', tokenRef.current)
-    viz.setAttribute('toolbar', 'hidden')
-    viz.setAttribute('hide-tabs', 'true')
+    // 对齐 Tableau Online 的视图页：保留顶部工具栏与工作表标签（仅查看，不提供编辑入口）
+    viz.setAttribute('toolbar', 'top')
     // 与 pg-explorer 一致：width/height 属性必须显式设置，否则 v3 组件尺寸塌缩
     viz.setAttribute('width', '100%')
     viz.setAttribute('height', '100%')
@@ -106,9 +114,10 @@ export function TableauEmbed({ src, className }: { src?: string; className?: str
       viz.remove()
       vizRef.current = null
     }
-    // token 刷新不重建（hasToken 稳定），token 值经上方独立 effect 热更新
+    // token 刷新不重建（hasToken 稳定），token 值经上方独立 effect 热更新；
+    // subject.sub 变化会先卸载旧 viz，再用新 sub 的令牌重建
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src, hasToken])
+  }, [src, hasToken, subject.sub])
 
   return (
     <div

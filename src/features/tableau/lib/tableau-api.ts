@@ -4,11 +4,15 @@ import { TABLEAU_CONFIG } from '@/features/tableau/config'
 import {
   apiGet,
   apiRequest,
+  fetchAllPages,
   getAccessToken,
+  TABLEAU_PAGE_SIZE,
+  type TableauPage,
   tableauRetry,
   TableauApiError,
   TableauAuthError,
 } from '@/features/tableau/lib/tableau-rest'
+import { getTableauSubject, tableauQueryKey } from '@/features/tableau/lib/tableau-subject'
 
 /**
  * 本模块固定使用传输层的 **content 能力域**（工作簿/视图/预览图；scope 与 0.7.0 起完全一致）。
@@ -24,17 +28,59 @@ export interface TableauWorkbook {
   id: string
   name: string
   contentUrl: string
+  /** 所属项目 ID（REST 响应里的 location.id / project.id） */
+  projectId?: string
   projectName?: string
   updatedAt?: string
   showTabs?: boolean
   /** 默认视图 ID（Tableau 中打开工作簿时默认展示的视图） */
   defaultViewId?: string
+  /** 所有者姓名（REST owner.name） */
+  ownerName?: string
+  /** 工作簿描述（Tableau 卡片上的说明文字） */
+  description?: string
+  /** 是否含数据提取（hasExtracts） */
+  hasExtracts?: boolean
+  /** 工作表（视图）数量（sheetCount） */
+  sheetCount?: number
+}
+
+export interface TableauProject {
+  id: string
+  name: string
+  description?: string
+  parentProjectId?: string
 }
 
 export interface TableauView {
   id: string
   name: string
   contentUrl: string
+}
+
+export interface TableauDatasource {
+  id: string
+  name: string
+  projectId?: string
+  projectName?: string
+  updatedAt?: string
+  /** REST datasource type（如 hyper / excel-direct） */
+  type?: string
+  hasExtracts?: boolean
+  ownerName?: string
+  /** Tableau Online 上该数据源的地址 */
+  webpageUrl?: string
+}
+
+export interface TableauFlow {
+  id: string
+  name: string
+  projectId?: string
+  projectName?: string
+  updatedAt?: string
+  description?: string
+  ownerName?: string
+  webpageUrl?: string
 }
 
 /* ==================== 认证与请求：统一在传输层 ==================== */
@@ -55,22 +101,55 @@ export async function fetchWorkbooks(): Promise<TableauWorkbook[]> {
     workbooks?: { workbook?: Array<Record<string, unknown>> }
   }>(
     SCOPE,
-    `/sites/${siteId}/workbooks?fields=id,name,contentUrl,updatedAt,showTabs,defaultViewId${filter}`,
+    `/sites/${siteId}/workbooks?fields=id,name,contentUrl,updatedAt,showTabs,defaultViewId,owner,description,hasExtracts,sheetCount${filter}`,
   )
   const rows = data.workbooks?.workbook ?? []
   return rows.map((w) => {
     const location = (w.location ?? w.project ?? {}) as Record<string, unknown>
+    const project = (w.project ?? {}) as Record<string, unknown>
+    const projectId = location.id ?? project.id
+    const owner = (w.owner ?? {}) as Record<string, unknown>
     return {
       id: String(w.id ?? ''),
       name: String(w.name ?? ''),
       contentUrl: String(w.contentUrl ?? ''),
+      projectId: projectId ? String(projectId) : undefined,
       projectName: location.name ? String(location.name) : undefined,
       updatedAt: w.updatedAt ? String(w.updatedAt) : undefined,
       // Tableau 以字符串 "true"/"false" 返回布尔字段，需按字符串比较
       showTabs: w.showTabs === 'true' || w.showTabs === true,
       defaultViewId: w.defaultViewId ? String(w.defaultViewId) : undefined,
+      ownerName: owner.name ? String(owner.name) : undefined,
+      description: w.description ? String(w.description) : undefined,
+      hasExtracts: w.hasExtracts === 'true' || w.hasExtracts === true,
+      sheetCount: w.sheetCount != null ? Number(w.sheetCount) : undefined,
     }
   })
+}
+
+/** 站点内 projects 列表（自动翻页，含 0 个工作簿的项目） */
+export async function fetchProjects(): Promise<TableauProject[]> {
+  const { siteId } = await getAccessToken(SCOPE)
+  return fetchAllPages<TableauProject>(
+    SCOPE,
+    (page) =>
+      `/sites/${siteId}/projects?fields=id,name,description,parentProjectId&pageSize=${TABLEAU_PAGE_SIZE}&pageNumber=${page}`,
+    (body) => {
+      const data = body as {
+        projects?: { project?: Array<Record<string, unknown>> }
+        pagination?: TableauPage<TableauProject>['pagination']
+      }
+      return {
+        rows: (data.projects?.project ?? []).map((p) => ({
+          id: String(p.id ?? ''),
+          name: String(p.name ?? ''),
+          description: typeof p.description === 'string' ? p.description : undefined,
+          parentProjectId: p.parentProjectId ? String(p.parentProjectId) : undefined,
+        })),
+        pagination: data.pagination,
+      }
+    },
+  )
 }
 
 /**
@@ -82,9 +161,106 @@ export async function fetchWorkbooks(): Promise<TableauWorkbook[]> {
  */
 export function workbooksQueryOptions() {
   return queryOptions({
-    queryKey: ['tableau', 'workbooks'] as const,
+    queryKey: tableauQueryKey('workbooks'),
     queryFn: fetchWorkbooks,
     retry: 1,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/** projects 列表查询选项（与 workbooks 共用内容域认证缓存） */
+export function projectsQueryOptions() {
+  return queryOptions({
+    queryKey: tableauQueryKey('projects'),
+    queryFn: fetchProjects,
+    retry: tableauRetry,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/** 站点内 datasources 列表（项目详情页的混排内容卡片需要） */
+export async function fetchDatasources(): Promise<TableauDatasource[]> {
+  const { siteId } = await getAccessToken(SCOPE)
+  return fetchAllPages<TableauDatasource>(
+    SCOPE,
+    (page) => `/sites/${siteId}/datasources?pageSize=${TABLEAU_PAGE_SIZE}&pageNumber=${page}`,
+    (body) => {
+      const data = body as {
+        datasources?: { datasource?: Array<Record<string, unknown>> }
+        pagination?: TableauPage<TableauDatasource>['pagination']
+      }
+      return {
+        rows: (data.datasources?.datasource ?? []).map((d) => {
+          const project = (d.project ?? {}) as Record<string, unknown>
+          const owner = (d.owner ?? {}) as Record<string, unknown>
+          return {
+            id: String(d.id ?? ''),
+            name: String(d.name ?? ''),
+            projectId: project.id ? String(project.id) : undefined,
+            projectName: project.name ? String(project.name) : undefined,
+            updatedAt: d.updatedAt ? String(d.updatedAt) : undefined,
+            type: d.type ? String(d.type) : undefined,
+            hasExtracts: d.hasExtracts === 'true' || d.hasExtracts === true,
+            ownerName: owner.name ? String(owner.name) : undefined,
+            webpageUrl: d.webpageUrl ? String(d.webpageUrl) : undefined,
+          }
+        }),
+        pagination: data.pagination,
+      }
+    },
+  )
+}
+
+export function datasourcesQueryOptions() {
+  return queryOptions({
+    queryKey: tableauQueryKey('datasources'),
+    queryFn: fetchDatasources,
+    retry: tableauRetry,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/**
+ * 站点内 flows 列表。
+ * 注意：Tableau REST 的 flows 端点需要单独的 `tableau:flows:read` scope（用 content 域令牌会 401002），
+ * 所以走 `site-flows` 能力域单独签一张令牌。
+ */
+export async function fetchFlows(): Promise<TableauFlow[]> {
+  const { siteId } = await getAccessToken('site-flows')
+  return fetchAllPages<TableauFlow>(
+    'site-flows',
+    (page) => `/sites/${siteId}/flows?pageSize=${TABLEAU_PAGE_SIZE}&pageNumber=${page}`,
+    (body) => {
+      const data = body as {
+        flows?: { flow?: Array<Record<string, unknown>> }
+        pagination?: TableauPage<TableauFlow>['pagination']
+      }
+      return {
+        rows: (data.flows?.flow ?? []).map((f) => {
+          const project = (f.project ?? {}) as Record<string, unknown>
+          const owner = (f.owner ?? {}) as Record<string, unknown>
+          return {
+            id: String(f.id ?? ''),
+            name: String(f.name ?? ''),
+            projectId: project.id ? String(project.id) : undefined,
+            projectName: project.name ? String(project.name) : undefined,
+            updatedAt: f.updatedAt ? String(f.updatedAt) : undefined,
+            description: typeof f.description === 'string' ? f.description : undefined,
+            ownerName: owner.name ? String(owner.name) : undefined,
+            webpageUrl: f.webpageUrl ? String(f.webpageUrl) : undefined,
+          }
+        }),
+        pagination: data.pagination,
+      }
+    },
+  )
+}
+
+export function flowsQueryOptions() {
+  return queryOptions({
+    queryKey: tableauQueryKey('flows'),
+    queryFn: fetchFlows,
+    retry: tableauRetry,
     refetchOnWindowFocus: false,
   })
 }
@@ -134,7 +310,7 @@ export async function fetchWorkbookRef(workbookId: string): Promise<TableauWorkb
  */
 export function workbookRefQueryOptions(workbookId: string) {
   return queryOptions({
-    queryKey: ['tableau', 'workbook-ref', workbookId] as const,
+    queryKey: tableauQueryKey('workbook-ref', workbookId),
     queryFn: () => fetchWorkbookRef(workbookId),
     staleTime: 10 * 60_000,
     retry: tableauRetry,
@@ -248,14 +424,16 @@ async function fetchPreviewImageBlob(
   kind: 'workbook' | 'view',
   id: string,
 ): Promise<Blob | null> {
-  const { siteId } = await getAccessToken(SCOPE)
+  const subjectInfo = getTableauSubject()
+  const { siteId } = await getAccessToken(SCOPE, subjectInfo)
   const path =
     kind === 'workbook'
       ? `/sites/${siteId}/workbooks/${id}/previewImage?maxAge=60`
       : `/sites/${siteId}/views/${id}/image?maxAge=60&resolution=high`
 
   return limitPreviewRequests(async () => {
-    const cacheKey = `${TABLEAU_CONFIG.serverUrl}/api/${TABLEAU_CONFIG.apiVersion}${path}`
+    // 缓存键带 sub：不同 Tableau 用户的预览图不可互相命中（权限隔离）
+    const cacheKey = `${subjectInfo.sub}|${TABLEAU_CONFIG.serverUrl}/api/${TABLEAU_CONFIG.apiVersion}${path}`
 
     let cache: Cache | null = null
     try {
@@ -278,7 +456,7 @@ async function fetchPreviewImageBlob(
     }
 
     try {
-      const blob = await apiRequest(SCOPE, path, {}, (res) => res.blob())
+      const blob = await apiRequest(SCOPE, path, {}, (res) => res.blob(), 0, subjectInfo)
       if (cache) {
         try {
           // 写入不阻塞返回；缓存键带 siteId，天然按站点隔离
@@ -314,7 +492,7 @@ async function fetchPreviewImageBlob(
  */
 export function previewImageQueryOptions(kind: 'workbook' | 'view', id: string) {
   return queryOptions<Blob | null>({
-    queryKey: ['tableau', 'preview-image', kind, id],
+    queryKey: tableauQueryKey('preview-image', kind, id),
     queryFn: () => fetchPreviewImageBlob(kind, id),
     staleTime: Infinity,
     gcTime: 10 * 60_000,
@@ -330,7 +508,7 @@ export function previewImageQueryOptions(kind: 'workbook' | 'view', id: string) 
  */
 export function resolvedViewPreviewQueryOptions(workbookName: string, viewName: string) {
   return queryOptions<Blob | null>({
-    queryKey: ['tableau', 'resolved-preview', workbookName, viewName],
+    queryKey: tableauQueryKey('resolved-preview', workbookName, viewName),
     queryFn: async () => {
       const workbooks = await fetchWorkbooks()
       const wb = workbooks.find((w) => w.name === workbookName)

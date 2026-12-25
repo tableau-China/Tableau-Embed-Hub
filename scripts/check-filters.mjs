@@ -524,14 +524,14 @@ const CASES = [
           'Data Platform 应有 4 名成员',
         ) ?? '',
       )
-      // 筛选只是视图层：行内操作按钮（管理员 5 个/行）不该少
+      // 筛选只是视图层：行内操作按钮（管理员 6 个/行，含 Tableau 绑定入口）不该少
       const buttons = await page.evaluate(
         `[...document.querySelectorAll('[data-user-row]')].map((row) => row.querySelectorAll('button').length)`,
       )
-      if (buttons.some((n) => n !== 5)) out.push(`筛选后每行应仍有 5 个操作按钮，实际 ${JSON.stringify(buttons)}`)
-      // 表头列数不因筛选变化（管理员 8 列 = 原 7 列 + 部门列）
+      if (buttons.some((n) => n !== 6)) out.push(`筛选后每行应仍有 6 个操作按钮，实际 ${JSON.stringify(buttons)}`)
+      // 表头列数不因筛选变化（管理员 9 列 = 原 7 列 + 部门列 + Tableau 用户列）
       const heads = await page.evaluate(`document.querySelectorAll('thead th').length`)
-      if (heads !== 8) out.push(`系统管理员表头应为 8 列，实际 ${heads}`)
+      if (heads !== 9) out.push(`系统管理员表头应为 9 列，实际 ${heads}`)
       return out.filter(Boolean)
     },
   },
@@ -556,7 +556,7 @@ const CASES = [
       )
       if (buttons.some((n) => n !== 0)) out.push(`非管理员行内不应有操作按钮，实际 ${JSON.stringify(buttons)}`)
       const heads = await page.evaluate(`document.querySelectorAll('thead th').length`)
-      if (heads !== 7) out.push(`非管理员表头应为 7 列，实际 ${heads}`)
+      if (heads !== 8) out.push(`非管理员表头应为 8 列，实际 ${heads}`)
       return out.filter(Boolean)
     },
   },

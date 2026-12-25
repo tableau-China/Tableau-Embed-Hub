@@ -9,6 +9,7 @@ import {
   TABLEAU_USING_DEMO_CREDENTIALS,
   TABLEAU_USING_DEMO_SITE,
 } from '@/features/tableau/config'
+import { useTableauSubject } from '@/features/tableau/lib/tableau-subject'
 
 /**
  * Tableau 环境自检。挂在 /help，回答「现在连的是谁的站点」。
@@ -16,6 +17,7 @@ import {
  */
 export function TableauEnvCard() {
   const { t } = useTranslation()
+  const subject = useTableauSubject()
 
   function hostOf(url: string): string {
     try {
@@ -27,6 +29,10 @@ export function TableauEnvCard() {
 
   const site = `${hostOf(TABLEAU_CONFIG.serverUrl)} · ${TABLEAU_CONFIG.siteContentUrl}`
   const project = TABLEAU_CONFIG.restrictedProjectName
+  const identityText =
+    subject.source === 'binding'
+      ? t('help.config.tableauIdentityBound', { name: subject.sub })
+      : t('help.config.tableauIdentityDefault', { name: subject.sub })
 
   return (
     <Card data-config-card>
@@ -79,6 +85,17 @@ export function TableauEnvCard() {
                   {project
                     ? t('help.config.projectLimited', { project })
                     : t('help.config.projectAll')}
+                </span>
+              ),
+            },
+            {
+              label: t('help.config.tableauIdentity'),
+              value: (
+                <span
+                  data-config-tableau-identity={subject.sub}
+                  data-config-tableau-identity-source={subject.source}
+                >
+                  {identityText}
                 </span>
               ),
             },

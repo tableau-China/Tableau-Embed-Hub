@@ -25,7 +25,7 @@ pnpm dev                  # 打开 /help 核对 Environment check 卡片
 | `VITE_TABLEAU_SERVER_URL` | 是 | 站点地址（协议 + 主机），如 `https://eu-west-1a.online.tableau.com` | 演示站点 |
 | `VITE_TABLEAU_SITE_NAME` | 是 | 后台的 Site name | 演示站点 |
 | `VITE_TABLEAU_SITE_CONTENT_URL` | 是 | 地址栏 `/t/<这一段>/` 的值（注意**不是** Site name，两者常不同） | 演示站点 |
-| `VITE_TABLEAU_EMBED_USER` | 是 | 签发 JWT 用的嵌入用户 | 演示用户 |
+| `VITE_TABLEAU_EMBED_USER` | 是 | **未绑定用户的默认嵌入用户**（JWT `sub` 兜底）；绑定了 Tableau 用户的账号改用各自的绑定值，见 [用户 ↔ Tableau 用户绑定](./tableau-user-binding.md) | 演示用户 |
 | `VITE_TABLEAU_CLIENT_ID` / `_SECRET_ID` / `_SECRET_VALUE` | 是 | Connected App 凭据 | 内置演示凭据 |
 | `VITE_TABLEAU_PROJECT` | 否 | 只显示某个项目（REST 侧 `filter=projectName:eq:`） | 演示站点默认 `Samples`；**配了自己的站点则默认不过滤** |
 | `VITE_TABLEAU_FALLBACK_VIEW` | 否 | 「点击 Views 且地址里没指定视图」时的固定兜底视图 UUID（优先打开"上次打开的视图"）。**换站点时务必改成自己站点上的视图 UUID** | 演示站点上的 `Superstore/Overview` |
@@ -38,7 +38,8 @@ pnpm dev                  # 打开 /help 核对 Environment check 卡片
 2. 记下 **Client ID** 与 **Secret ID**；**Secret Value 只显示一次**，当场复制。
 3. **访问级别**：选"仅限特定项目"或"所有项目"。⚠️ 该限制**只作用于嵌入工作流**，对 REST API 无效（官方文档：REST 授权时可忽略访问级别与域允许列表）—— 所以模板里还有一层应用侧的项目过滤 `VITE_TABLEAU_PROJECT`，它**也只是前端过滤，不是安全边界**。
 4. **域名白名单（Trusted Sites）**：把应用部署的域名（以及本地开发的 `http://127.0.0.1:5174`）加进去，否则嵌入会被拒。
-5. 嵌入用户（`VITE_TABLEAU_EMBED_USER`）：JWT 里会带上它，嵌入内容以该用户的权限呈现。
+5. 嵌入用户（`VITE_TABLEAU_EMBED_USER`）：未绑定用户的 JWT `sub`，嵌入内容以该用户的权限呈现；
+   要给每个应用用户分别绑定 Tableau 站点用户，见 [docs/tableau-user-binding.md](./tableau-user-binding.md)。
 
 ## 为什么要有 `/tableau-proxy`
 
@@ -98,6 +99,7 @@ REST 传输层（`src/lib/tableau-rest.ts`）按**能力域**各申请一条 JWT
 | 计划页任务行的内容是 uuid 而不是工作簿名 | 该 workbook 按 id 取不到（已删除 / 无权限）。页面会显示 id 并在悬停提示里说明 |
 | 点 Views 得到一个空白嵌入框 | 兜底视图 UUID（`VITE_TABLEAU_FALLBACK_VIEW`）在你自己的站点上不存在 —— 换成自己站点上真实存在的视图 UUID |
 | 站点上没有任何作业记录 | 保留期由 Tableau 决定，不是本应用的过滤；去 Tableau 后台的"后台作业"页核对 |
+| 绑定 Tableau 用户后看不到内容 | 当前身份已切到绑定值（见 `/help` 的「当前 Tableau 身份」）；去 Tableau 后台核对该用户的站点角色/项目权限，见 docs/tableau-user-binding.md |
 
 ## 安全边界（务必读完）
 
@@ -107,3 +109,10 @@ REST 传输层（`src/lib/tableau-rest.ts`）按**能力域**各申请一条 JWT
   - 真正的边界放在 Tableau 后台：**域名白名单 + 访问级别 + 密钥轮换**。
 - **要做真正受控的访问**：把 JWT 签发搬到后端（模板保留 `src/lib/tableau-jwt.ts` 的接口形状，替换实现即可），前端只拿短期令牌。
 - **权限与数据**：本模板的页面权限是**可见性控制**，不是授权（详见 `README.md` 的「页面权限」一节）。
+
+## 按登录人绑定 Tableau 站点用户（v0.18.0 起）
+
+如需「每个人登录只看自己权限的内容」，在 `/users` 给用户绑定 Tableau Server / Cloud 站点登录名：
+绑定后 JWT 的 `sub` 由固定 `VITE_TABLEAU_EMBED_USER` 改为该用户的绑定值，REST 与嵌入全部随之切换。
+纯前端模式下这只是身份切换（密钥仍在 bundle 里）；生产环境请切 `VITE_API_MODE=http` 由服务端
+`POST /api/tableau/token` 根据会话签发，完整步骤见 [docs/tableau-user-binding.md](./tableau-user-binding.md)。

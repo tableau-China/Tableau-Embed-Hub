@@ -6,6 +6,8 @@
 
 | 版本 | package.json | 侧边栏显示 | PROGRESS.md | CHANGELOG 条目 | 日期 |
 | --- | --- | --- | --- | --- | --- |
+| 0.19.0 | ✅ `0.19.0` | ✅ `v0.19.0`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0190---2026-12-25) | 2026-12-25 |
+| 0.18.0 | ✅ `0.18.0` | ✅ `v0.18.0`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0180---2026-12-25) | 2026-12-25 |
 | 0.17.3 | ✅ `0.17.3` | ✅ `v0.17.3`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0173---2026-12-25) | 2026-12-25 |
 | 0.17.2 | ✅ `0.17.2` | ✅ `v0.17.2`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0172---2026-12-08) | 2026-12-08 |
 | 0.17.1 | ✅ `0.17.1` | ✅ `v0.17.1`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0171---2026-11-29) | 2026-11-29 |
@@ -51,6 +53,62 @@
 
 > 📌 **0.13.1 的范围**：把 2026-10-09 与 2026-10-11 两条「未发布」内容线**一起收口**（TS 7 dev 刷新、README 排版重做、
 > 登录框「纸上语言」换装），并补上 README 宣传向重构、页面截图、`@/` 别名修复与文档绝对路径订正。
+
+## [0.19.0] - 2026-12-25
+
+### Added
+
+- **工作簿浏览全链路对齐 Tableau Online**（参照 10ax.online / xilejunchina 的「浏览 → 项目 → 工作簿 → 视图」）：
+  浏览页标题「浏览」+ 范围下拉「顶层项目 / 所有项目 / 所有工作簿」，工具条带文字标签
+  `卡大小: 查看方式: 排序依据: 内容类型:` 与 `切换筛选器`；项目详情把子项目 / 工作簿 / 数据源 / 流程
+  混排进同一网格（默认按类型排序），支持内容类型筛选、全选、网格视图 / 列表视图；
+  新增 `workbook-detail.tsx`（`?workbook=<id>` 工作簿详情：面包屑 + 所有者/修改时间/数据提取 +
+  「视图 N」选项卡 + 视图卡片网格）；视图页隐藏全局 Header，仅留 56px 顶部路径栏 + 全高画布，
+  `TableauEmbed` 恢复 `toolbar=top` 与工作表标签。
+- 新增 `content-toolbar.tsx`、`project-card.tsx`、`workbook-detail.tsx`、`content-cards.tsx`、
+  `project-group.ts`（含 `project-group.test.ts` 7 条纯函数用例）。
+- 新增 `fetchDatasources()` 与 `fetchFlows()`；`fetchWorkbooks` 增补 `owner / description / hasExtracts /
+  sheetCount` 字段；新增 `site-flows` 能力域（`tableau:content:read` + `tableau:flows:read`，
+  examples/server 的 `ALLOWED_SCOPES` 同步）。
+
+### Changed
+
+- 工作簿页改为 Tableau Online 的层级与文案：面包屑统一以「浏览」开头；移除「按项目 / 按工作簿」自造切换与
+  「Tableau Online 工作簿」副标题；旧 `/workbooks` 重定向桩透传 `project` / `workbook` / `view` 查询参数。
+- 新增 i18n 三语 key（`workbooks.*`、`views.breadcrumb`）。
+
+### Verified
+
+- `pnpm typecheck` / `pnpm lint`（0 error）/ `pnpm test`（15 文件 158 用例）/ `pnpm build` /
+  `pnpm check:i18n` / `check:i18n:keys` / `check:routes` / `check:team-routes` 全过。
+- 无头 Chrome 实测：浏览页 8 张顶层项目卡、范围菜单 8/10/16；default 项目页 5 张混排卡；
+  工作簿详情 `视图 2` + 所有者/修改时间/数据提取；视图页 `tableau-viz toolbar=top`。
+
+## [0.18.0] - 2026-12-25
+
+### Added
+
+- **用户 ↔ Tableau Server / Cloud 用户绑定**（`/users` 新增「Tableau 用户」列 + 行末绑定入口）：
+  系统管理员可从 Tableau 站点用户下拉选择（带登录名/展示名/站点角色）或手动输入登录名，也可解除绑定。
+  绑定后该用户登录时 JWT `sub` 使用绑定值，REST 与嵌入视图均由 Tableau 按该用户权限放行；未绑定回退
+  `VITE_TABLEAU_EMBED_USER`，旧配置行为不变。详见 [docs/tableau-user-binding.md](./docs/tableau-user-binding.md)。
+- **数据模型与 API**：新增迁移 `examples/server/db/migrations/003_tableau_user_binding.sql`
+  （`core.users.tableau_username` + 大小写不敏感部分唯一索引）；`POST /api/users` 与
+  `PATCH /api/users/:id` 支持 `tableauUsername`；浏览器 Mock API 同步支持。
+- **可选后端 JWT 签发 `POST /api/tableau/token`**（`VITE_API_MODE=http`）：
+  `sub` 由服务端从 HttpOnly 会话 + `core.users.tableau_username` 推导，前端只能申请 scope，
+  凭据从 `TABLEAU_CLIENT_ID` / `TABLEAU_SECRET_ID` / `TABLEAU_SECRET_VALUE` 读取、不进 bundle ——
+  这是「按登录人隔离 Tableau 权限」真正的服务端安全边界。
+- **缓存与嵌入隔离**：所有 Tableau Query 键、REST 认证键、预览图 Cache API 键都带当前 `sub`；
+  切用户/改绑定时清空 Query 缓存并卸载旧 `TableauViz`，避免串数据；`/help` 环境检查卡显示「当前 Tableau 身份」。
+- **i18n**：三语各新增 27 个 key（`tableauBinding.*`、`users.tableau/unbound/bindTableau`、`help.config.tableauIdentity*`）。
+
+### Verified
+
+- `pnpm typecheck` / `pnpm lint`（0 error）/ `pnpm test`（15 文件 158 用例）/ `pnpm build` 全绿；
+  `pnpm check:i18n` / `check:i18n:keys` / `check:routes` / `check:versions` 全过；
+  `examples/server` 的 `pnpm typecheck` 通过；新增 `pnpm check:tableau-binding`
+  浏览器端到端用例（绑定 → JWT sub 切换 → 权限内容隔离 → 唯一约束 → 解绑回退）通过。
 
 ## [0.17.3] - 2026-12-25
 

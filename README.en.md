@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml/badge.svg)](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-0.17.3-informational.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.19.0-informational.svg)](./CHANGELOG.md)
 [![React 19](https://img.shields.io/badge/React-19-087ea4.svg)](https://react.dev)
 [![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178c6.svg)](https://www.typescriptlang.org)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8.svg)](https://tailwindcss.com)
@@ -167,6 +167,12 @@ See [examples/server/README.md](./examples/server/README.md) and [docs/backend-p
 > parameters) first resolves to the **last opened view**; if that cannot be resolved it falls back to the
 > fixed view in `VITE_TABLEAU_FALLBACK_VIEW` (by default `Superstore/Overview` on the demo site).
 > Links carrying `?workbook=` / `?view=` still open that exact view — existing links keep working.
+
+> **Per-user Tableau permissions (since v0.18.0)**: bind a Tableau Server / Cloud site login to each
+> app user on `/users`. That user's Tableau JWT `sub` then switches to the bound login, so Tableau
+> enforces that user's content permissions; unbound users fall back to `VITE_TABLEAU_EMBED_USER`.
+> For production, enable `VITE_API_MODE=http` so the server signs JWTs from the session — see
+> [docs/tableau-user-binding.md](./docs/tableau-user-binding.md).
 
 ## Core capabilities
 

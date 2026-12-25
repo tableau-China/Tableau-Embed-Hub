@@ -8,6 +8,7 @@ import {
   tableauRetry,
   type TableauPage,
 } from '@/features/tableau/lib/tableau-rest'
+import { tableauQueryKey } from '@/features/tableau/lib/tableau-subject'
 
 /**
  * Tableau **站点用户**（REST 能力域 `site-users`）。
@@ -18,8 +19,10 @@ import {
  * 以及与 Tableau 之间的漂移（谁改了什么、以哪边为准）。Tableau 是唯一数据源。
  */
 
-/** 列表查询键（变更角色后按它失效重取，页面无需自己拼 key） */
-export const SITE_USERS_QUERY_KEY = ['tableau', 'site-users'] as const
+/** 列表查询键（带当前 Tableau 身份；变更角色后按它失效重取） */
+export function siteUsersQueryKey() {
+  return tableauQueryKey('site-users')
+}
 
 export interface TableauSiteUser {
   id: string
@@ -101,7 +104,7 @@ export async function fetchSiteUsers(): Promise<SiteUsersSnapshot> {
  */
 export function siteUsersQueryOptions() {
   return queryOptions({
-    queryKey: SITE_USERS_QUERY_KEY,
+    queryKey: siteUsersQueryKey(),
     queryFn: fetchSiteUsers,
     retry: tableauRetry,
   })

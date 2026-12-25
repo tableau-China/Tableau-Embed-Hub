@@ -1,6 +1,8 @@
 import { SignJWT } from 'jose'
 
 import { TABLEAU_CONFIG } from '@/features/tableau/config'
+import { getTableauSubject, type TableauSubjectInfo } from '@/features/tableau/lib/tableau-subject'
+import { api } from '@/lib/api-client'
 
 /**
  * JWT 的 \`scp\` 允许值 —— **只列本项目真正用到的**（写全 210 个官方值没有意义，
@@ -20,6 +22,7 @@ export type TableauScope =
   | 'tableau:tasks:read'
   | 'tableau:users:read'
   | 'tableau:users:*'
+  | 'tableau:flows:read'
 
 /**
  * 生成 Tableau Connected App JWT（HS256），claims 与旧后端 jsonwebtoken 实现一致。
@@ -28,14 +31,23 @@ export type TableauScope =
 export async function createTableauJwt(
   scopes: readonly TableauScope[],
   ttlSeconds: number = TABLEAU_CONFIG.tokenTtlSeconds,
+  subjectInfo: TableauSubjectInfo = getTableauSubject(),
 ): Promise<string> {
+  if (import.meta.env.VITE_API_MODE === 'http') {
+    const { token } = await api.post<{ token: string; sub: string }>('/api/tableau/token', {
+      scopes,
+      ttlSeconds,
+    })
+    return token
+  }
+
   const now = Math.floor(Date.now() / 1000)
   const secret = new TextEncoder().encode(TABLEAU_CONFIG.secretValue)
 
   return new SignJWT({
     iss: TABLEAU_CONFIG.clientId,
     aud: 'tableau',
-    sub: TABLEAU_CONFIG.embedUser,
+    sub: subjectInfo.sub,
     jti: crypto.randomUUID(),
     scp: scopes,
   })

@@ -18,6 +18,7 @@ import {
   type ExtractRefreshSubscription,
   type ExtractRefreshTask,
 } from '@/features/tableau/lib/tableau-tasks'
+import { tableauQueryKey } from '@/features/tableau/lib/tableau-subject'
 
 /**
  * Tableau **定时计划与后台作业**（REST 能力域 `site-tasks`）。
@@ -31,9 +32,15 @@ import {
  * 计划信息只能从提取刷新任务里内联的 schedule 节点读（见 lib/tableau-tasks.ts）。
  */
 
-export const EXTRACT_TASKS_QUERY_KEY = ['tableau', 'extract-tasks'] as const
-export const JOBS_QUERY_KEY = ['tableau', 'jobs'] as const
-export const SUBSCRIPTIONS_QUERY_KEY = ['tableau', 'subscriptions'] as const
+export function extractRefreshTasksQueryKey() {
+  return tableauQueryKey('extract-tasks')
+}
+export function backgroundJobsQueryKey() {
+  return tableauQueryKey('jobs')
+}
+export function subscriptionsQueryKey() {
+  return tableauQueryKey('subscriptions')
+}
 
 interface TasksBody {
   tasks?: { task?: Record<string, unknown>[] }
@@ -117,7 +124,7 @@ export async function fetchJobDetail(jobId: string): Promise<BackgroundJobDetail
 
 export function extractRefreshTasksQueryOptions() {
   return queryOptions({
-    queryKey: EXTRACT_TASKS_QUERY_KEY,
+    queryKey: extractRefreshTasksQueryKey(),
     queryFn: fetchExtractRefreshTasks,
     retry: tableauRetry,
   })
@@ -125,7 +132,7 @@ export function extractRefreshTasksQueryOptions() {
 
 export function backgroundJobsQueryOptions() {
   return queryOptions({
-    queryKey: JOBS_QUERY_KEY,
+    queryKey: backgroundJobsQueryKey(),
     queryFn: fetchBackgroundJobs,
     retry: tableauRetry,
   })
@@ -133,7 +140,7 @@ export function backgroundJobsQueryOptions() {
 
 export function subscriptionsQueryOptions() {
   return queryOptions({
-    queryKey: SUBSCRIPTIONS_QUERY_KEY,
+    queryKey: subscriptionsQueryKey(),
     queryFn: fetchSubscriptions,
     retry: tableauRetry,
   })
@@ -141,7 +148,7 @@ export function subscriptionsQueryOptions() {
 
 export function jobDetailQueryOptions(jobId: string) {
   return queryOptions({
-    queryKey: ['tableau', 'job', jobId] as const,
+    queryKey: tableauQueryKey('job', jobId),
     queryFn: () => fetchJobDetail(jobId),
     retry: tableauRetry,
   })

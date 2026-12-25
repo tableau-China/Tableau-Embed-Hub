@@ -19,7 +19,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { TABLEAU_CONFIG } from '@/features/tableau/config'
 import { useListFilters } from '@/hooks/use-list-filters'
 import { TABLEAU_SITE_ROLES, isTableauSiteRole } from '@/features/tableau/lib/tableau-site-roles'
 import {
@@ -27,6 +26,7 @@ import {
   siteUsersQueryOptions,
   type TableauSiteUser,
 } from '@/features/tableau/lib/tableau-users-api'
+import { useTableauSubject } from '@/features/tableau/lib/tableau-subject'
 import { formatDateTime } from '@/lib/utils'
 import { ChangeSiteRoleDialog } from '@/features/tableau/change-site-role-dialog'
 import { SiteRoleBadge } from '@/features/tableau/site-role-badge'
@@ -61,13 +61,14 @@ export function TableauUsersPage() {
   const { t } = useTranslation()
   const roleLabel = useSiteRoleLabel()
   const query = useQuery(siteUsersQueryOptions())
+  const subject = useTableauSubject()
   const filters = useListFilters(FILTER_DEFAULTS)
   const [editing, setEditing] = useState<TableauSiteUser | null>(null)
 
   // 用 useMemo 稳定引用：`query.data?.users ?? []` 每次渲染都会造一个新数组，
   // 直接进下游 useMemo 的依赖会让筛选每次渲染都重算（react-hooks 也会提示）
   const users = useMemo(() => query.data?.users ?? [], [query.data])
-  const signedIn = findSignedInUser(users, query.data?.signedInUserId, TABLEAU_CONFIG.embedUser)
+  const signedIn = findSignedInUser(users, query.data?.signedInUserId, subject.sub)
 
   /**
    * 筛选口径（唯一一处）：

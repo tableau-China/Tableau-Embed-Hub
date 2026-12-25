@@ -45,7 +45,6 @@ const SEGMENT_SUBTITLE_KEYS: Record<string, string> = {
   permissions: 'permissions.subtitle',
   favorites: 'favorites.subtitle',
   recents: 'recents.subtitle',
-  workbooks: 'workbooks.subtitle',
   views: 'views.subtitle',
   'tableau/users': 'tableauUsers.subtitle',
   'tableau/schedules': 'tableauSchedules.subtitle',

@@ -477,6 +477,32 @@ function assertUsername(username: string): string {
   return value
 }
 
+function assertTableauUsername(value: unknown): string | null {
+  if (value === undefined || value === null || value === '') return null
+  const trimmed = String(value).trim()
+  if (!/^[A-Za-z0-9_.@\\-]{2,128}$/.test(trimmed)) {
+    fail(400, 'invalid_tableau_username', 'Tableau 登录名格式不正确')
+  }
+  return trimmed
+}
+
+function assertUniqueTableauUsername(
+  db: MockDb,
+  tableauUsername: string | null,
+  excludeId?: number,
+): void {
+  if (tableauUsername === null) return
+  if (
+    db.users.some(
+      (item) =>
+        item.id !== excludeId &&
+        item.tableauUsername?.toLowerCase() === tableauUsername.toLowerCase(),
+    )
+  ) {
+    fail(409, 'tableau_username_taken', '该 Tableau 用户已绑定到其它账号')
+  }
+}
+
 function createUser(db: MockDb, body: Record<string, unknown>): { user: OrgUser; member: TeamMember } {
   requireSystemAdmin(db)
   const username = assertUsername(String(body.username ?? ''))
@@ -494,6 +520,8 @@ function createUser(db: MockDb, body: Record<string, unknown>): { user: OrgUser;
   if (departmentId === null || !db.departments.some((item) => item.id === departmentId)) {
     fail(409, 'department_not_found', '所选部门不存在')
   }
+  const tableauUsername = assertTableauUsername(body.tableauUsername)
+  assertUniqueTableauUsername(db, tableauUsername)
   const user: OrgUser = {
     id: nextId(db.users),
     username,
@@ -504,6 +532,7 @@ function createUser(db: MockDb, body: Record<string, unknown>): { user: OrgUser;
     status: (body.status === 'disabled' ? 'disabled' : 'active') as UserStatus,
     createdAt: new Date().toISOString(),
     departmentId,
+    tableauUsername,
   }
   db.users.push(user)
   const member: TeamMember = {
@@ -527,9 +556,12 @@ function patchUser(db: MockDb, id: number, body: Record<string, unknown>): OrgUs
   if (!isAdmin && !isSelf) fail(403, 'forbidden', '只能修改自己的资料')
   if (
     !isAdmin &&
-    (body.isSystemAdmin !== undefined || body.status !== undefined || body.departmentId !== undefined)
+    (body.isSystemAdmin !== undefined ||
+      body.status !== undefined ||
+      body.departmentId !== undefined ||
+      body.tableauUsername !== undefined)
   ) {
-    fail(403, 'forbidden', '只有系统管理员可以修改账号状态、系统管理员身份或所属部门')
+    fail(403, 'forbidden', '只有系统管理员可以修改账号状态、系统管理员身份、所属部门或 Tableau 绑定')
   }
   if (body.username !== undefined) {
     if (!isSelf) fail(403, 'forbidden', '登录名只能由本人修改')
@@ -571,6 +603,11 @@ function patchUser(db: MockDb, id: number, body: Record<string, unknown>): OrgUs
       fail(404, 'not_found', '部门不存在')
     }
     target.departmentId = departmentId
+  }
+  if (body.tableauUsername !== undefined) {
+    const tableauUsername = assertTableauUsername(body.tableauUsername)
+    assertUniqueTableauUsername(db, tableauUsername, id)
+    target.tableauUsername = tableauUsername
   }
   writeDb(db)
   return userView(db, target)

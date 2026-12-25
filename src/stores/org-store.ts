@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 
 import { ApiRequestError, api } from '@/lib/api-client'
+import { queryClient } from '@/lib/query-client'
 import { STORAGE_PREFIX } from '@/lib/storage-migration'
 
 /**
@@ -37,6 +38,8 @@ export interface OrgUser {
   departmentName?: string | null
   /** 是否是任一部门的部门管理员（可只读进入部门页） */
   isDepartmentAdmin?: boolean
+  /** 绑定的 Tableau Server / Cloud 站点登录名（JWT sub）；空 = 使用 VITE_TABLEAU_EMBED_USER */
+  tableauUsername?: string | null
 }
 
 export interface OrgTeam {
@@ -120,6 +123,8 @@ export function initialsOf(name: string): string {
 }
 
 export const USERNAME_PATTERN = /^[A-Za-z0-9_.@-]{2,64}$/
+/** Tableau 登录名（邮箱 / 纯用户名 / DOMAIN\user） */
+export const TABLEAU_USERNAME_PATTERN = /^[A-Za-z0-9_.@\\-]{2,128}$/
 
 export type UsernameIssue = 'empty' | 'charset' | 'taken'
 
@@ -133,6 +138,25 @@ export function usernameIssue(
   if (!USERNAME_PATTERN.test(value)) return 'charset'
   const taken = users.some(
     (u) => u.id !== excludeUserId && u.username.toLowerCase() === value.toLowerCase(),
+  )
+  return taken ? 'taken' : null
+}
+
+export type TableauUsernameIssue = 'empty' | 'charset' | 'taken'
+
+/** 绑定校验：空 = 清除绑定；否则校验字符集与「一个 Tableau 用户只能绑一个应用用户」 */
+export function tableauUsernameIssue(
+  tableauUsername: string,
+  users: readonly Pick<OrgUser, 'id' | 'tableauUsername'>[],
+  excludeUserId?: number,
+): TableauUsernameIssue | null {
+  const value = tableauUsername.trim()
+  if (value === '') return null
+  if (!TABLEAU_USERNAME_PATTERN.test(value)) return 'charset'
+  const taken = users.some(
+    (u) =>
+      u.id !== excludeUserId &&
+      u.tableauUsername?.trim().toLowerCase() === value.toLowerCase(),
   )
   return taken ? 'taken' : null
 }
@@ -312,7 +336,14 @@ interface OrgState {
     patch: Partial<
       Pick<
         OrgUser,
-        'name' | 'email' | 'username' | 'initials' | 'isSystemAdmin' | 'status' | 'departmentId'
+        | 'name'
+        | 'email'
+        | 'username'
+        | 'initials'
+        | 'isSystemAdmin'
+        | 'status'
+        | 'departmentId'
+        | 'tableauUsername'
       >
     >,
     opts?: { currentPassword?: string },
@@ -355,6 +386,15 @@ const EMPTY_DATA = {
 
 function isConflict(error: unknown): boolean {
   return error instanceof ApiRequestError && error.status === 409
+}
+
+/**
+ * 身份切换 / Tableau 绑定变更后清空 Query 缓存。
+ * 内容与认证 Query 的 key 已带 Tableau sub（ defense in depth），
+ * 这里再清一次，连缩略图等非 Tableau 前缀缓存也不会残留上一个人的数据。
+ */
+function clearIdentityCache(): void {
+  queryClient.clear()
 }
 
 export const useOrgStore = create<OrgState>()((set, get) => ({
@@ -435,6 +475,7 @@ export const useOrgStore = create<OrgState>()((set, get) => ({
         set({ authStatus: 'guest' })
         return { ok: false, reason: 'unknown' }
       }
+      clearIdentityCache()
       return { ok: true }
     } catch (error) {
       set({ authStatus: 'guest' })
@@ -451,6 +492,7 @@ export const useOrgStore = create<OrgState>()((set, get) => ({
       await api.post('/api/auth/logout')
     } finally {
       set({ ...EMPTY_DATA, authStatus: 'guest', loadStatus: 'idle', error: null })
+      clearIdentityCache()
     }
   },
 
@@ -474,6 +516,7 @@ export const useOrgStore = create<OrgState>()((set, get) => ({
         set({ ...EMPTY_DATA, authStatus: 'guest' })
         return false
       }
+      clearIdentityCache()
       return true
     } catch {
       set({ ...EMPTY_DATA, authStatus: 'guest', loadStatus: 'idle' })
@@ -519,6 +562,9 @@ export const useOrgStore = create<OrgState>()((set, get) => ({
     }
     await api.patch(`/api/users/${id}`, body)
     await get().load()
+    if (patch.tableauUsername !== undefined && id === get().currentUserId) {
+      clearIdentityCache()
+    }
   },
 
   freezeUser: async (id, frozen) => {

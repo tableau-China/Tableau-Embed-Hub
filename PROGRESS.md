@@ -11,10 +11,55 @@
 - **多机副本**：本仓库在**多台 Mac 上各有一份工作副本**（同一远端 `origin/main`，内容一致），各自的绝对路径不同。
   文档一律不写机器绝对路径：命令都在**仓库根目录**下执行即可；「上次是在哪台机器改的」这类信息对复现没有价值，
   写进文档只会让另一台机器上的人误以为目录失效（本节曾踩过这个坑，2026-10-11 订正）。
-- **版本记录**：每个版本的变更/问题/待办记入 **CHANGELOG.md**（含版本对照表）；版本号需与 package.json、侧边栏显示、PROGRESS.md 交叉核对（当前 **0.17.3**）。
+- **版本记录**：每个版本的变更/问题/待办记入 **CHANGELOG.md**（含版本对照表）；版本号需与 package.json、侧边栏显示、PROGRESS.md 交叉核对（当前 **0.19.0**）。
 - **项目更名**（2026-10-09）：`shadcn-admin-cn` → 仓库/包名 **`tableau-embed-hub`**、显示名 **`Tableau Embed Hub`**（主打「Tableau 嵌入可视化」，品牌唯一来源仍是 `src/config/app.ts`）。localStorage 前缀同步改为 `tableau-embed-hub`，旧 key 保留并由 `src/lib/storage-migration.ts` 一次性迁移；细节见 CHANGELOG.md 的 `0.13.0` / `0.13.1` 节。
 
 ---
+
+## ✅ v0.19.0 — 工作簿浏览对齐 Tableau Online（2026-12-25）
+
+- **需求**：工作簿页新增「按项目」视图，项目卡片按 **Tableau Server `/#/explore` 官方样式**（上方大封面 + 下方标题/描述/信息/更多，文件夹占位带柱形底纹）展示；点击项目进入项目详情时顶部导航同步变化并给出返回上一层入口。
+- **数据**：`fetchProjects()` 接入 Tableau REST `/projects`（自动翻页，含 0 工作簿项目）；`fetchWorkbooks()` 补解析 `location.id`；`groupWorkbooksByProject()` 纯函数归组（优先按 ID、回退名称，保留空项目，缺项目记录时补合成项目）。
+- **缩略图来源**：项目 `description` 为完整 http(s) URL 时直接作为封面；否则取项目下首个 Tableau 工作簿的 `previewImage`（复用 `useThumbnailUrl` 懒加载 + Query 缓存 + ObjectURL 回收）；都没有则显示文件夹占位。Tableau REST 无项目级缩略图端点，这是长期正确的取法。
+- **导航与布局（对照 Tableau Server `/#/explore` 与 `/#/projects/<id>`）**：项目下钻写进 URL `?project=...`，项目卡片改为真实 `<Link>`；按 `parentProjectId` 回溯完整祖先链，面包屑显示「← 返回上一层 › 工作簿 › 父项目 › 当前项目」且「返回上一层」指向真正的上一级（三级 → 二级 → 一级），根级「按工作簿」同样有面包屑与返回入口；旧路径 `/workbooks` 重定向桩同步透传 `project`/`view` search 参数。项目详情与根级「按工作簿」统一复用 `CONTENT_GRID`（`xl:grid-cols-4`，宽屏一行 4 张）+ `ThumbnailCard`（16:10 封面），与 Tableau 内容卡片网格一致。根目录工具条提供「全部项目 / 顶层项目 / 仅子项目」筛选、全选、按名称/工作簿数排序。
+- **首页默认范围**：对齐 Tableau「探索」的「顶层专案」，首页只显示 `parentProjectId` 为空的顶层项目（8 个），嵌套项目（如 `二级 project` / `三级 project`）在父项目详情页的子项目区展示；**已删除「全部项目 / 顶层项目 / 仅子项目」范围切换**（Tableau 没有）。
+- **右侧工具条（新增 `content-toolbar.tsx`）**：卡片大小滑块（180–420px，默认 280 → 4 列；180 → 6 列）、显示方式下拉（网格检视 / 清单检视，清单有独立行样式 `ProjectCard variant="list"`）、排序依据（名称 a-z / 工作簿数）、筛选漏斗（按名称 + 仅显示有工作簿的项目）；「全选」留在左侧。项目页、工作簿详情页（视图卡片）、根级按工作簿共用同一工具条。
+- **验证**：`pnpm typecheck` / `lint`（0 error）/ `test`（15 文件 158 用例）/ `check:i18n` / `check:i18n:keys` / `build` / `check:routes` / `check:team-routes` 全过；无头 Chrome 实测 1440 宽下首页 8 张顶层项目卡（4 列、滑块 280）→ 滑块 180 变 6 列 → 显示方式切「清单检视」得 53px 行 → 无范围切换按钮、筛选/排序按钮存在，并实测「二级 project → 三级 project → 返回上一层 → 二级 project」层级链。
+
+### 工作簿展示页与视图打开页对齐 Tableau（2026-12-25 补记）
+
+- 对照 Tableau Server `/#/workbooks/<id>/views` 与 `/#/views/...`：新增 `src/features/tableau/workbook-detail.tsx`（面包屑 + 工作簿图标/名称/修改时间 + `视图 N` 选项卡 + 4 列视图卡片），由 `/t/$teamSlug/workbooks?workbook=<id>` 承载；根级与项目内的工作簿卡片统一先进入该页，再点视图卡片进入全屏视图。
+- `views` 页通过路由 `staticData: { header: 'hidden' }` 隐藏全局 Header（标题/搜索/工具），收敛为**唯一一条 56px 顶部路径栏**（左侧返回 + `工作簿 › 项目 › 工作簿 › 视图` 面包屑 + 收藏，右侧外链/信息弹层）与全高嵌入画布（画布高度 = 视口 − 56px，抵消 `main` padding）；原 Tableau URL 复制与手动 URL 兜底收进信息弹层，不丢功能。
+- 验证：无头 Chrome 实测 `Superstore` 工作簿详情页（`视图 9`、4 列卡片）→ 点 `Overview` 进入视图页（全局 Header 隐藏、无 H1、无搜索框、顶栏 y=0 高 56px、面包屑 `工作簿 / Samples / Superstore / Overview`、画布 701px 填满剩余视口）。
+
+### 对齐 Tableau Online（10ax.online / xilejunchina）浏览链路（2026-12-25 补记）
+
+- 参照用户登录的 Tableau Online 站点逐层核对：`浏览`（顶层项目 8 / 所有项目 10 / 所有工作簿 16）→ 项目（`HBI-XILEJUN` 4 工作簿）→ 工作簿（`HBI Analysis访问日志分析 V1.2-2`，视图 2）→ 视图。
+- **浏览页**：h1 改为「浏览」并去掉副标题；原「按项目 / 按工作簿」自造切换删除，换成 Tableau 的范围下拉（顶层项目 / 所有项目 / 所有工作簿，带数量）；`卡大小:` 滑块、`查看方式:` 下拉（网格视图 / 列表视图）、`排序依据:`（名称(a–z) / 名称(z–a) / 工作簿数）、`切换筛选器` 漏斗全部带可见文字标签。
+- **Workbook 元数据**：`fetchWorkbooks` 的 fields 增补 `owner,description,hasExtracts,sheetCount` 并解析 `ownerName/description/hasExtracts/sheetCount`；工作簿详情头显示 `所有者 · 修改时间 · 数据提取` + 描述；卡片副标题优先用 description。工作簿详情页也补上工具栏与「工作表(最先 - 最后)」排序。
+- **面包屑**：全链路统一以「浏览」开头（`浏览 › 项目 › 工作簿` / `浏览 › 项目 › 工作簿 › 视图`）；返回按钮改为图标箭头，不再出现「返回上一层」文字（Tableau Online 样式）。
+- **视图页**：`TableauEmbed` 的 `toolbar` 从 hidden 改回 top、去掉 `hide-tabs`，让内嵌视图保留 Tableau 顶部工具栏与工作表标签（只读，无编辑入口）。
+- 验证：无头 Chrome 实测 `/t/acme_hq/workbooks` h1=浏览、无副标题、范围菜单 `顶层项目 8 / 所有项目 10 / 所有工作簿 16`（选所有项目 10 张卡）、标签 `卡大小: 查看方式: 排序依据:` 齐全；`HBI-XILEJUN` 项目页带工具条；工作簿详情显示 所有者/已修改/数据提取 + 视图 2；视图页 tableau-viz toolbar=top。
+- **项目详情混排网格（对齐 Tableau Online `default` 项目页）**：删除「子项目」「工作簿」两段分区标题，把 子项目 + 工作簿 + 数据源 + 流程 放进**同一个**网格（默认 `排序依据: 类型`：项目 → 工作簿 → 数据源 → 流程）；新增 `fetchDatasources()`（`/datasources`，content scope）与 `fetchFlows()`（`/flows`，新增 `site-flows` 能力域 `tableau:content:read` + `tableau:flows:read`，content 令牌会 401002）；新增 `content-cards.tsx`（数据源 Database 圆柱 + 「实时连接/数据提取」、流程 Workflow 占位卡）；新增「内容类型: 全部 / 项目 / 工作簿 / 数据源 / 流程」下拉与「全选」；项目头显示 description；`examples/server` 的 ALLOWED_SCOPES 同步加 `tableau:flows:read`。实测 default 页：二级 project + 不同尺寸的儀錶板測試 + 权限测试-销售额排行 + 输出(实时连接) + New Flow计划 = 5 张混排卡，无 h2 分段。
+
+## ✅ v0.18.0 — 用户 ↔ Tableau 用户绑定（2026-12-25）
+
+- **需求**：为「用户」绑定 Tableau Server / Cloud 站点用户，使每个人登录后只能看到对应权限的内容。
+- **身份解析**：`src/features/tableau/lib/tableau-subject.ts` 统一提供 `resolveTableauSubject` /
+  `getTableauSubject` / `useTableauSubject` / `tableauQueryKey`；绑定值优先，未绑定回退 `VITE_TABLEAU_EMBED_USER`。
+- **签发与隔离**：`createTableauJwt` 的 `sub` 改为当前身份；`VITE_API_MODE=http` 时改调服务端
+  `POST /api/tableau/token`（`sub` 从会话推导，前端无法伪造），本地 mock 模式仍在浏览器签发
+  （文档明确这只是身份切换、不是密码学安全边界）。所有 Tableau Query 键、认证键、预览图 Cache API 键带 `sub`；
+  `TableauEmbed` 仅在令牌 sub 与当前身份一致时挂载 viz，身份变化先卸载旧 iframe。
+- **持久化**：迁移 `003_tableau_user_binding.sql` + 后端 `POST/PATCH /api/users` 支持 `tableauUsername`
+  （大小写不敏感唯一，一个 Tableau 用户只能绑一个应用用户）+ Mock API 同步实现 + `org-store` 在身份变更时清 Query 缓存。
+- **界面与文档**：`/users` 新增列与绑定弹窗（从站点用户选择 / 手动输入 / 解除绑定）；`/help` 环境卡显示当前 Tableau 身份；
+  新增 `docs/tableau-user-binding.md`，并同步 `docs/tableau-setup.md`、`docs/backend-postgres.md`、`.env.example`、`examples/server/.env.example`、README 中英文。
+- **验证**：`typecheck` / `lint`（0 error）/ `test`（15 文件 158 用例，新增 `tableau-subject.test.ts`）/
+  `build` / `check:i18n` / `check:i18n:keys` / `check:routes` / `check:versions` 通过；
+  后端 `examples/server` typecheck 通过；新增 `check:tableau-binding`（`pnpm check:tableau-binding`）
+  用本地假 Tableau REST 站点实测：绑定落库 → 切身份后 signin JWT `sub` 与工作簿列表同步切换 →
+  重复绑定被拒 → 解绑后回退默认身份，全部通过。
 
 ## ✅ v0.17.3 — TypeScript 7.1.2 正式版（2026-12-25）
 

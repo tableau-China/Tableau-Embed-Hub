@@ -29,7 +29,7 @@ import {
 } from '@/features/tableau/lib/tableau-site-roles'
 import { TableauApiError } from '@/features/tableau/lib/tableau-rest'
 import {
-  SITE_USERS_QUERY_KEY,
+  siteUsersQueryKey,
   updateSiteUserRole,
   type TableauSiteUser,
 } from '@/features/tableau/lib/tableau-users-api'
@@ -64,7 +64,7 @@ export function ChangeSiteRoleDialog({ user, onOpenChange }: ChangeSiteRoleDialo
   const mutation = useMutation({
     mutationFn: (siteRole: string) => updateSiteUserRole(user.id, siteRole),
     onSuccess: async (_data, siteRole) => {
-      await queryClient.invalidateQueries({ queryKey: SITE_USERS_QUERY_KEY })
+      await queryClient.invalidateQueries({ queryKey: siteUsersQueryKey() })
       toast.success(
         t('tableauUsers.roleChanged', {
           name: user.fullName,

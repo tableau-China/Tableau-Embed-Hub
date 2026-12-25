@@ -19,6 +19,8 @@ export interface ApiUser {
   departmentName?: string | null
   /** 是否是任一部门的部门管理员（可只读进入部门页） */
   isDepartmentAdmin?: boolean
+  /** 绑定的 Tableau Server / Cloud 站点登录名（JWT sub）；NULL = 使用默认嵌入用户 */
+  tableauUsername?: string | null
 }
 
 export interface ApiTeam {
@@ -50,6 +52,7 @@ export interface DbUserRow {
   password_updated_at: Date | null
   department_id?: number | null
   department_name?: string | null
+  tableau_username?: string | null
 }
 
 export interface DbTeamRow {
@@ -84,6 +87,7 @@ export function toApiUser(row: DbUserRow): ApiUser {
       : {}),
     departmentId: row.department_id ?? null,
     departmentName: row.department_name ?? null,
+    tableauUsername: row.tableau_username ?? null,
   }
 }
 

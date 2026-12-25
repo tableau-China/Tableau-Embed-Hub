@@ -1,5 +1,10 @@
 import { TABLEAU_CONFIG } from '@/features/tableau/config'
 import { createTableauJwt, type TableauScope } from '@/features/tableau/lib/tableau-jwt'
+import {
+  getTableauSubject,
+  tableauQueryKey,
+  type TableauSubjectInfo,
+} from '@/features/tableau/lib/tableau-subject'
 import { queryClient } from '@/lib/query-client'
 
 /**
@@ -58,7 +63,7 @@ export class TableauAuthError extends TableauApiError {}
  * 值写死在类型里（而不是从调用方传 scope 数组）：scope 属于「这一域的授权契约」，
  * 散落在各页面的 fetch 调用里迟早会漂移成三种不同写法。
  */
-export type TableauScopeSetId = 'content' | 'site-users' | 'site-tasks'
+export type TableauScopeSetId = 'content' | 'site-users' | 'site-tasks' | 'site-flows'
 
 /** 能力域 → 该域一次 signin 申请的 scope 集合（改动这里等于改动对 Tableau 的授权声明） */
 export const TABLEAU_SCOPE_SETS: Record<TableauScopeSetId, readonly TableauScope[]> = {
@@ -82,6 +87,11 @@ export const TABLEAU_SCOPE_SETS: Record<TableauScopeSetId, readonly TableauScope
    * 也不用 `tableau:schedules:read`：Tableau Cloud 不提供 /schedules（实测 403 "此站点不支持管理员计划"）。
    */
   'site-tasks': ['tableau:tasks:read', 'tableau:jobs:read'],
+  /**
+   * 流程（Flow）域：GET /flows 只认 `tableau:flows:read`（实测用 content 域令牌会 401002）。
+   * 只读，故不给通配。目前仅用于项目详情页混排内容卡片里的流程数。
+   */
+  'site-flows': ['tableau:content:read', 'tableau:flows:read'],
 }
 
 /* ============================== 认证：REST 令牌即一条 Query ============================== */
@@ -101,13 +111,16 @@ async function safeText(res: Response): Promise<string> {
   }
 }
 
-function authQueryKey(scopeSetId: TableauScopeSetId) {
-  return ['tableau', 'auth', scopeSetId] as const
+function authQueryKey(scopeSetId: TableauScopeSetId, subjectInfo: TableauSubjectInfo) {
+  return tableauQueryKey('auth', scopeSetId, subjectInfo.sub)
 }
 
 /** 用 JWT 换取 REST API access token（POST /auth/signin）—— 某能力域认证查询的 queryFn */
-async function signIn(scopeSetId: TableauScopeSetId): Promise<CachedAuth> {
-  const jwt = await createTableauJwt(TABLEAU_SCOPE_SETS[scopeSetId])
+async function signIn(
+  scopeSetId: TableauScopeSetId,
+  subjectInfo: TableauSubjectInfo,
+): Promise<CachedAuth> {
+  const jwt = await createTableauJwt(TABLEAU_SCOPE_SETS[scopeSetId], undefined, subjectInfo)
   const res = await fetch(
     `${TABLEAU_CONFIG.apiBaseUrl}/api/${TABLEAU_CONFIG.apiVersion}/auth/signin`,
     {
@@ -123,7 +136,7 @@ async function signIn(scopeSetId: TableauScopeSetId): Promise<CachedAuth> {
   )
   if (!res.ok) {
     throw new TableauAuthError(
-      `Tableau signin failed (${scopeSetId}): ${res.status} ${(await safeText(res)).slice(0, 200)}`,
+      `Tableau signin failed (${scopeSetId}, sub=${subjectInfo.sub}): ${res.status} ${(await safeText(res)).slice(0, 200)}`,
       res.status,
     )
   }
@@ -145,11 +158,15 @@ async function signIn(scopeSetId: TableauScopeSetId): Promise<CachedAuth> {
  * - 令牌意外提前失效由 apiRequest 的 401 → invalidate → 重试 闭环兜底，
  *   不再依赖「掐时间判断过期」。
  */
-export async function getAccessToken(scopeSetId: TableauScopeSetId): Promise<CachedAuth> {
+export async function getAccessToken(
+  scopeSetId: TableauScopeSetId,
+  subjectInfo: TableauSubjectInfo = getTableauSubject(),
+): Promise<CachedAuth> {
+  const key = authQueryKey(scopeSetId, subjectInfo)
   try {
     return await queryClient.fetchQuery({
-      queryKey: authQueryKey(scopeSetId),
-      queryFn: () => signIn(scopeSetId),
+      queryKey: key,
+      queryFn: () => signIn(scopeSetId, subjectInfo),
       staleTime: TABLEAU_CONFIG.tokenTtlSeconds * 1000 - 60_000,
       gcTime: Infinity,
       // signin 失败不自动重试：失败原因（限流/凭据）不会因立即重试而消失，
@@ -161,15 +178,15 @@ export async function getAccessToken(scopeSetId: TableauScopeSetId): Promise<Cac
     // signin 失败：移除错误态缓存，让下一次调用（业务层重试 / 用户刷新）能重新发起登录，
     // 而不是让失败结果停留在缓存里阻塞所有后续请求。
     if (err instanceof TableauAuthError) {
-      void queryClient.removeQueries({ queryKey: authQueryKey(scopeSetId) })
+      void queryClient.removeQueries({ queryKey: key })
     }
     throw err
   }
 }
 
 /** 作废某能力域的认证缓存：令牌 401 后调用，下一次 getAccessToken 会重新登录 */
-function invalidateAuth(scopeSetId: TableauScopeSetId): Promise<void> {
-  return queryClient.invalidateQueries({ queryKey: authQueryKey(scopeSetId) })
+function invalidateAuth(scopeSetId: TableauScopeSetId, subjectInfo: TableauSubjectInfo): Promise<void> {
+  return queryClient.invalidateQueries({ queryKey: authQueryKey(scopeSetId, subjectInfo) })
 }
 
 /* ============================== 请求 ============================== */
@@ -221,15 +238,16 @@ export async function apiRequest<T>(
   init: TableauRequestInit,
   parse: (res: Response) => Promise<T>,
   attempt = 0,
+  subjectInfo: TableauSubjectInfo = getTableauSubject(),
 ): Promise<T> {
-  const { token } = await getAccessToken(scopeSetId)
+  const { token } = await getAccessToken(scopeSetId, subjectInfo)
   const res = await fetch(
     `${TABLEAU_CONFIG.apiBaseUrl}/api/${TABLEAU_CONFIG.apiVersion}${path}`,
     { ...init, headers: { ...init.headers, 'X-Tableau-Auth': token } },
   )
   if (res.status === 401 && attempt === 0) {
-    await invalidateAuth(scopeSetId)
-    return apiRequest(scopeSetId, path, init, parse, attempt + 1)
+    await invalidateAuth(scopeSetId, subjectInfo)
+    return apiRequest(scopeSetId, path, init, parse, attempt + 1, subjectInfo)
   }
   if (!res.ok) {
     throw await toApiError(path, res)
