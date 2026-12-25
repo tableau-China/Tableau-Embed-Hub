@@ -4,6 +4,7 @@ import {
   Blocks,
   Building2,
   CandlestickChart,
+  ChartColumn,
   ChartLine,
   ChevronRight,
   CircleHelp,
@@ -91,8 +92,8 @@ const GLOBAL_NAV = ROUTE_CATALOG.filter(
   (e): e is GlobalEntry => e.scope === 'global' && NAV_VISIBLE_KEYS.has(e.key),
 )
 
-/** 「可视化 Demo」子菜单：股票行情 + K 线图（不单独占用一个顶层分组）。 */
-const VISUALIZATION_DEMO_KEYS = new Set<RouteKey>(['page.stock', 'page.candles'])
+/** 「可视化 Demo」子菜单：股票行情 + K 线图 + 科创50收盘（不单独占用一个顶层分组）。 */
+const VISUALIZATION_DEMO_KEYS = new Set<RouteKey>(['page.stock', 'page.candles', 'page.star50'])
 
 /** 「Tableau」子菜单：工作簿 + 视图（默认展开）。 */
 const TABLEAU_MENU_KEYS = new Set<RouteKey>([
@@ -111,6 +112,7 @@ const ICONS: Record<RouteKey, LucideIcon> = {
   ...FEATURE_NAV_ICONS,
   'page.stock': ChartLine,
   'page.candles': CandlestickChart,
+  'page.star50': ChartColumn,
   'page.ai': Sparkles,
   'page.users': Users,
   'page.teams': Building2,

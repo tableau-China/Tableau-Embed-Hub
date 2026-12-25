@@ -105,6 +105,11 @@ export interface DataTableProps<TData extends RowData> {
   actions?: ReactNode
   /** 视图选项下拉（列显隐 + 密度切换）。true=默认开启；对象可配置 storageKey 持久化与密度开关 */
   viewOptions?: boolean | { storageKey?: string; enableDensity?: boolean }
+  /**
+   * 初次显示时的列显隐（没有 localStorage 记录时生效）。
+   * 用户一旦在视图选项里手动勾选，就以本地记录为准；列多的宽表可用它把次要字段先收起来。
+   */
+  initialColumnVisibility?: ColumnVisibilityState
 
   /** 空态内容（默认 i18n `dataTable.noResults`） */
   emptyMessage?: ReactNode
@@ -170,6 +175,7 @@ export function DataTable<TData extends RowData>({
   toolbar,
   actions,
   viewOptions = true,
+  initialColumnVisibility,
   emptyMessage,
   emptyRowAttributes,
   className,
@@ -189,7 +195,11 @@ export function DataTable<TData extends RowData>({
   })
   const [rowSelection, setRowSelection] = useState({})
   const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(() =>
-    storageKey ? (readStoredJson<ColumnVisibilityState>(`${storageKey}:cols`) ?? {}) : {},
+    storageKey
+      ? (readStoredJson<ColumnVisibilityState>(`${storageKey}:cols`) ??
+        initialColumnVisibility ??
+        {})
+      : (initialColumnVisibility ?? {}),
   )
   const [density, setDensity] = useState<TableDensity>(
     () => (storageKey ? readStoredJson<TableDensity>(`${storageKey}:density`) : undefined) ?? 'normal',
