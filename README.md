@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml/badge.svg)](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-0.17.2-informational.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.17.3-informational.svg)](./CHANGELOG.md)
 [![React 19](https://img.shields.io/badge/React-19-087ea4.svg)](https://react.dev)
 [![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178c6.svg)](https://www.typescriptlang.org)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8.svg)](https://tailwindcss.com)
@@ -315,7 +315,7 @@ CI 分两个 job：`ci` 跑路径守卫 / i18n / 路由目录 / 单测 / lint / 
 | 层 | 选型 | 版本 |
 | --- | --- | --- |
 | 框架 | React | 19.x |
-| 语言 | TypeScript | 7.1.1-rc（原生编译器，RC 通道；lint 另走 TS 6 API 别名，见下） |
+| 语言 | TypeScript | 7.1.2（原生编译器，stable；lint 另走 TS 6 API 别名，见下） |
 | 构建 | Vite | 8.x |
 | 样式 | Tailwind CSS v4 + shadcn/ui（radix-nova 预设） | 4.x |
 | 组件底层 | Radix UI | 最新 |
@@ -332,7 +332,7 @@ CI 分两个 job：`ci` 跑路径守卫 / i18n / 路由目录 / 单测 / lint / 
 
 | 包名 | 实际指向 | 谁在用 |
 | --- | --- | --- |
-| `@typescript/native` | `npm:typescript@7.1.1-rc`（RC 通道） | `tsc` —— `pnpm typecheck` / `pnpm build` |
+| `@typescript/native` | `npm:typescript@7.1.2`（stable） | `tsc` —— `pnpm typecheck` / `pnpm build` |
 | `typescript` | `npm:@typescript/typescript6@6.0.2` | `tsc6` —— **只**给 typescript-eslint 解析用 |
 
 **为什么不能只留一份（2026-12-08 实测）**：`@typescript-eslint/parser` 在模块加载时就 `require("typescript")`
@@ -343,8 +343,9 @@ CI 分两个 job：`ci` 跑路径守卫 / i18n / 路由目录 / 单测 / lint / 
 
 **后续计划（两阶段）**
 
-1. **TS 7.1 正式版发布后**：把 `@typescript/native` 换成稳定版 `npm:typescript@7.1.x`（预计 `7.1.2`），
-   不再跟预发布通道 —— 此时**仍是两份**，只是第一份从 prerelease 换成 stable。
+1. ~~**TS 7.1 正式版发布后**：把 `@typescript/native` 换成稳定版 `npm:typescript@7.1.x`（预计 `7.1.2`），
+   不再跟预发布通道~~ → **已完成（2026-12-25，0.17.3）**：`@typescript/native` → `npm:typescript@7.1.2`。
+   此时**仍是两份**，只是第一份从 prerelease 换成了 stable。
 2. **等上游支持 TS 7 后**：**逐步替换掉 TS 6 这条线**，最终只留一份 TypeScript。判据三条，缺一不可：
 
    | # | 判据 | 现状（2026-12-08） |

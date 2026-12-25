@@ -6,6 +6,7 @@
 
 | 版本 | package.json | 侧边栏显示 | PROGRESS.md | CHANGELOG 条目 | 日期 |
 | --- | --- | --- | --- | --- | --- |
+| 0.17.3 | ✅ `0.17.3` | ✅ `v0.17.3`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0173---2026-12-25) | 2026-12-25 |
 | 0.17.2 | ✅ `0.17.2` | ✅ `v0.17.2`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0172---2026-12-08) | 2026-12-08 |
 | 0.17.1 | ✅ `0.17.1` | ✅ `v0.17.1`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0171---2026-11-29) | 2026-11-29 |
 | 0.17.0 | ✅ `0.17.0` | ✅ `v0.17.0`（`src/config/app.ts`） | ✅ 已同步 | ✅ [本节](#0170---2026-11-28) | 2026-11-28 |
@@ -50,6 +51,24 @@
 
 > 📌 **0.13.1 的范围**：把 2026-10-09 与 2026-10-11 两条「未发布」内容线**一起收口**（TS 7 dev 刷新、README 排版重做、
 > 登录框「纸上语言」换装），并补上 README 宣传向重构、页面截图、`@/` 别名修复与文档绝对路径订正。
+
+## [0.17.3] - 2026-12-25
+
+### Changed
+
+- **TypeScript 7 编译器 7.1.1-rc → 7.1.2（正式版）**：`@typescript/native` 由 `npm:typescript@7.1.1-rc`
+  升至 `npm:typescript@7.1.2` —— 这正是 0.17.2 里写的「两周内出正式版 `7.1.2`」那一步，
+  **7.1 的 RC 通道到此结束**。`typescript`（`npm:@typescript/typescript6@6.0.2`）**保持不动**：
+  typescript-eslint 的 peer 仍为 `>=4.8.4 <6.1.0`，两份并存的「阶段 2」仍未到期。
+- **顺带把 TS 引用改到 stable 的说法**：README 中英文的「TypeScript 为什么装了两份」把
+  `@typescript/native` 从「RC 通道」改为 stable；「阶段 1」那条从「待做」改为已完成（7.1.2）。
+
+### Verified
+
+- `tsc --version` = `7.1.2`、`tsc6 --version` = `6.0.3`；`tsc -b --force` 0 error。
+- `pnpm lint` 0 error（38 个既有 warning）、`pnpm test` 13 文件 / 144 用例全过、
+  `pnpm build` 成功（vite 1.92s + PWA 86 项预缓存）。
+- `pnpm check:versions` 在 7.1.2 之后不再报 `@typescript/native` 待升级。
 
 ## [0.17.2] - 2026-12-08
 

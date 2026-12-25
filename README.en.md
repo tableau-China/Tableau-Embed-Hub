@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml/badge.svg)](https://github.com/tableau-China/Tableau-Embed-Hub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-0.17.2-informational.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.17.3-informational.svg)](./CHANGELOG.md)
 [![React 19](https://img.shields.io/badge/React-19-087ea4.svg)](https://react.dev)
 [![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178c6.svg)](https://www.typescriptlang.org)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8.svg)](https://tailwindcss.com)
@@ -361,7 +361,7 @@ font rendering and have not been measured on Linux yet).
 | Layer | Choice | Version |
 | --- | --- | --- |
 | UI | React | 19.x |
-| Language | TypeScript | 7.1.1-rc (native compiler, `rc` channel; lint uses a TS 6 API alias — see below) |
+| Language | TypeScript | 7.1.2 (native compiler, stable; lint uses a TS 6 API alias — see below) |
 | Build | Vite | 8.x |
 | Styling | Tailwind CSS v4 + shadcn/ui (radix-nova preset) | 4.x |
 | Primitives | Radix UI | latest |
@@ -378,7 +378,7 @@ font rendering and have not been measured on Linux yet).
 
 | Package | Actually points at | Used by |
 | --- | --- | --- |
-| `@typescript/native` | `npm:typescript@7.1.1-rc` (`rc` channel) | `tsc` — `pnpm typecheck` / `pnpm build` |
+| `@typescript/native` | `npm:typescript@7.1.2` (stable) | `tsc` — `pnpm typecheck` / `pnpm build` |
 | `typescript` | `npm:@typescript/typescript6@6.0.2` | `tsc6` — **only** typescript-eslint |
 
 **Why one copy is not enough (verified 2026-12-08)**: `@typescript-eslint/parser` synchronously
@@ -390,8 +390,9 @@ fails later with `ts.createSourceFile is not a function`.
 
 **Roadmap (two phases)**
 
-1. **Once TypeScript 7.1 stable ships**: point `@typescript/native` at `npm:typescript@7.1.x` (expected
-   `7.1.2`) and leave the prerelease channels — still two installs, only the first moves from prerelease to stable.
+1. ~~**Once TypeScript 7.1 stable ships**: point `@typescript/native` at `npm:typescript@7.1.x` (expected
+   `7.1.2`) and leave the prerelease channels~~ → **done (2026-12-25, 0.17.3)**: `@typescript/native` is
+   now `npm:typescript@7.1.2` — still two installs, only the first moved from prerelease to stable.
 2. **Once upstream supports TS 7**: retire the TS 6 line, leaving a single TypeScript. Three conditions,
    all required:
 

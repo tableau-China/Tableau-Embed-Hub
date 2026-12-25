@@ -1,20 +1,31 @@
 # Tableau Embed Hub 项目进度（PROGRESS）
 
-> 更新于 2026-12-08 ｜ **本文档一切命令与路径均以「仓库根目录」为基准**（本仓库在多台 Mac 上各有一份工作副本，
+> 更新于 2026-12-25 ｜ **本文档一切命令与路径均以「仓库根目录」为基准**（本仓库在多台 Mac 上各有一份工作副本，
 > 各自绝对路径不同，一律不入库、不写进文档 —— 换机器时照抄这里的命令不会失效）。
 
 ## 项目概况
 
 - **目标**：从零构建管理后台模板（React 19 + TypeScript 7 + Vite 8 + Tailwind CSS v4 + shadcn/ui(Radix) + TanStack Router），包含 shadcn-admin 的全部基础功能，**含 Tableau 页面**（favorites / recents / workbooks / views —— 浏览器内签发 Connected App JWT 嵌入真实视图，凭据见 README「凭据配置」），**不含 AI 功能**；也不含内部流程页（flows / amro / clean-layer / sql-icon-map，那些只存在于本地开发线），v0.4.0 起含**多团队 + 全局用户**（参照 pg-explorer，无部门管理），v0.5.0 起**团队身份进入 URL**（`/t/{slug}/...`，对齐 pg-explorer 的 `/t/{slug}` + `/admin/*` 划分），v0.6.0 起**页面级权限**（角色 × 路由，权限页勾选；按钮级权限仅预留命名空间），v0.7.0 起**个人资料归位**（`/settings` → `/profile`，入口在左下角用户菜单）+ **Config 分组与 SMTP 配置页** + **帮助页** + **前端通用件**，v0.9.0 起**团队冻结 + 用户冻结 + 用户必须归属团队**，v0.10.0 起**列表筛选栏公共件**（`/users` 先行），v0.11.1 起**组件总览页**（`/components`：公共件清单 + 实时预览），v0.12.0 起**登录页模板**（`/login`：三种样式 + 第三方联合登录入口；`/config/login` 配置样式与 provider 公开参数），v0.13.0 起**更名为 tableau-embed-hub**（显示名 Tableau Embed Hub）+ **Tableau 站点用户与角色 / 定时计划运行情况**两页 + **Help 页第三方版权与商标说明**（Help 同时挪到 Config 分组最末），v0.13.4 起**Toast 支持一键复制**，v0.14.0 起**左下角「个人信息」**（摘要 + 自助改登录名 / 改口令），v0.14.2 起**账号信息收敛到 /profile**（左下角只留 Profile 入口），v0.14.3 起四项资料合并为一张 **Your details** 卡（显示名称 → 登录名 → 邮箱 → 口令，后两项折叠）并移除 Manage users，v0.14.4 起**精简 config 页提示词**、删除空泛说明，并把 **Help 入口移到用户菜单（Profile 下面）**，v0.14.5 起**显示名称/邮箱改为行内排布**、**改口令改为输入框 + 按钮直接改**，v0.14.6 起显示名称 / 邮箱改为 **GitHub Settings 式表单行**（标签在上、说明 + 控件在下）并调整字段顺序，v0.14.7 起标签与输入框同行、说明挂在下方，username 前置且只读，v0.14.8 起 /profile 视觉收尾（横幅去重、四行表单统一节奏），**v0.15.0 起中文成为默认界面**（zh-CN / zh-TW / en-US 三语，右上角可切；一周从周一开始）+ **标准数据表公共件**（URL 承载分页/排序/筛选，`/users` 先行）+ **全局命令面板**（`Ctrl/Cmd+K`）+ **zod 表单契约**（设置页收成 资料/外观/通知）+ **国内账号流**（手机号登录 / 验证码 / 忘记密码；第三方扩到 飞书 / 钉钉 / 企业微信）+ **第三方登录配置独立成页** + **401/500 错误页** + **按钮级权限落地**（`ACTION_CATALOG` 两条示范）+ **工作台换成真实数据**（快捷入口 / 待处理 / 团队概览 / 最近访问）。
-- **关键决策**：跳过 shadcn-admin 模板（无 Sat Naing 署名义务）、TypeScript 7.1.1-rc（RC 通道，验证未来升级，正式版 `7.1.2` 发布后直接升级；**现锁 7.1.1-rc**；**两阶段路线**：先换 7.1 stable，再等上游支持 TS 7 后替换 TS 6 线，见 README「TypeScript 为什么装了两份」）、Vite 8 最新稳定、i18n 三语（**zh-CN 默认** / zh-TW / en-US）、列表统一用 `@tanstack/react-table` **9.x 原生特性组合 API**（`TABLE_FEATURES`）、表单校验用 zod（`form-schema.ts`）。
+- **关键决策**：跳过 shadcn-admin 模板（无 Sat Naing 署名义务）、TypeScript 7.1.2（**7.1 正式版**，2026-12-25 从 7.1.1-rc 升上来；**现锁 7.1.2**；**两阶段路线**：先换 7.1 stable，再等上游支持 TS 7 后替换 TS 6 线，见 README「TypeScript 为什么装了两份」）、Vite 8 最新稳定、i18n 三语（**zh-CN 默认** / zh-TW / en-US）、列表统一用 `@tanstack/react-table` **9.x 原生特性组合 API**（`TABLE_FEATURES`）、表单校验用 zod（`form-schema.ts`）。
 - **工具链锁定**：pnpm **12.9.1**（`package.json` 的 `packageManager` 字段，CI 同版本）、Node **24**（本地与 CI 一致，`package.json` 的 `engines.node` 锁 `>=24 <25`，`@types/node` 对齐 **24 线**——类型线高于运行时会写出跑不起来的代码）。⚠️ 2026-10-05 pnpm 由 11.28.2 升级到 12.9.1：pnpm 12 要求 lock 头部带 `packageManagerDependencies` 文档（+158 行，含 pnpm 自身各平台 `@pnpm/exe.*`），**不提交这份 lock，CI 的 `--frozen-lockfile` 会直接失败**；迁移后已实测 12.6.0 / 12.9.1 的 `--frozen-lockfile` 通过。
 - **多机副本**：本仓库在**多台 Mac 上各有一份工作副本**（同一远端 `origin/main`，内容一致），各自的绝对路径不同。
   文档一律不写机器绝对路径：命令都在**仓库根目录**下执行即可；「上次是在哪台机器改的」这类信息对复现没有价值，
   写进文档只会让另一台机器上的人误以为目录失效（本节曾踩过这个坑，2026-10-11 订正）。
-- **版本记录**：每个版本的变更/问题/待办记入 **CHANGELOG.md**（含版本对照表）；版本号需与 package.json、侧边栏显示、PROGRESS.md 交叉核对（当前 **0.17.2**）。
+- **版本记录**：每个版本的变更/问题/待办记入 **CHANGELOG.md**（含版本对照表）；版本号需与 package.json、侧边栏显示、PROGRESS.md 交叉核对（当前 **0.17.3**）。
 - **项目更名**（2026-10-09）：`shadcn-admin-cn` → 仓库/包名 **`tableau-embed-hub`**、显示名 **`Tableau Embed Hub`**（主打「Tableau 嵌入可视化」，品牌唯一来源仍是 `src/config/app.ts`）。localStorage 前缀同步改为 `tableau-embed-hub`，旧 key 保留并由 `src/lib/storage-migration.ts` 一次性迁移；细节见 CHANGELOG.md 的 `0.13.0` / `0.13.1` 节。
 
 ---
+
+## ✅ v0.17.3 — TypeScript 7.1.2 正式版（2026-12-25）
+
+- **TS 7 编译器离开 RC 通道**：`@typescript/native` 由 `npm:typescript@7.1.1-rc` 升到 **`npm:typescript@7.1.2`**
+  （7.1 正式版 2026-12-17 发布，`latest` 标签已指向它）。这是 0.17.2 里预告的那一步。
+- `typescript`（`@typescript/typescript6@6.0.2`，供 typescript-eslint 解析）**保持不动** ——
+  typescript-eslint 8.75.0 的 peer 仍为 `>=4.8.4 <6.1.0`，「阶段 2」判据未变。
+- 文档：README 中英文的 TS 行与「两阶段」第 1 条（标为已完成）、版本徽章 0.17.3、CHANGELOG 0.17.3 条目。
+- **验证**：`tsc --version` = `7.1.2`、`tsc6 --version` = `6.0.3`；`tsc -b --force` 0 error；
+  `lint` 0 error（38 个既有 warning）；`pnpm test` 13 文件 / 144 用例全过；`build` 成功；
+  `check:i18n` / `check:i18n:keys` / `check:routes` 通过。
 
 ## ✅ v0.17.2 — TypeScript 7.1.1-rc 与依赖巡检升级（2026-12-08）
 
