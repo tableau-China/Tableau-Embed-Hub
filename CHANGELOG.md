@@ -62,6 +62,16 @@
   typescript-eslint 的 peer 仍为 `>=4.8.4 <6.1.0`，两份并存的「阶段 2」仍未到期。
 - **顺带把 TS 引用改到 stable 的说法**：README 中英文的「TypeScript 为什么装了两份」把
   `@typescript/native` 从「RC 通道」改为 stable；「阶段 1」那条从「待做」改为已完成（7.1.2）。
+- **依赖巡检升级（2026-12-25）**：19 项待升级全部清零，首次跨 `i18next` 26.7.2→**27.2.17** /
+  `react-i18next` 17.1.13→**18.0.5** 两个 major；`radix-ui` 1.8.4→1.9.1、`lucide-react`
+  1.89.0→1.96.0、`vite` 8.4.2→8.4.6、`eslint` 10.16.0→10.17.0、`typescript-eslint` 8.75.0→8.77.0、
+  `@tanstack/router-plugin` 1.170.1→1.170.3、`@tanstack/react-table` 9.3.1→9.3.8、
+  `tw-animate-css` 1.4.0→1.5.0、`lightweight-charts` 5.3.0→5.4.0 等其余 17 项一并更新。
+  **解除 6 项精确锁定**（`lucide-react` / `@types/react` / `@types/node` / `shadcn` /
+  `typescript-eslint` / `vitest` 改 `^`）；`typescript`（TS 6 别名，peer `<6.1.0`）与
+  `@typescript/native`（TS 7 编译器，需显式升级决策）继续精确锁定。
+  i18next 27 的 `strictInterpolationChecks` 导致 `login-config-page.tsx` 4 处
+  `t(check.messageKey, check.params)` 报类型错，改为 `check.params ?? {}`。
 
 ### Verified
 
@@ -69,6 +79,9 @@
 - `pnpm lint` 0 error（38 个既有 warning）、`pnpm test` 13 文件 / 144 用例全过、
   `pnpm build` 成功（vite 1.92s + PWA 86 项预缓存）。
 - `pnpm check:versions` 在 7.1.2 之后不再报 `@typescript/native` 待升级。
+- 升级后全量复验：`pnpm check:versions` 45 项待升级 **0**（暂缓 `@types/node` 1 项）；
+  `typecheck` / `lint`（0 error）/ `test`（144）/ `build` 全绿；6 项静态 check + 5 套浏览器用例
+  （login / permissions / filters / smtp / account）全部通过。
 
 ## [0.17.2] - 2026-12-08
 

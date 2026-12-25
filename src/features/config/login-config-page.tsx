@@ -184,7 +184,7 @@ export function LoginConfigPage() {
     if (!form.shows(field)) return null
     const check = issues[field]
     if (!check || check.level === 'pass') return null
-    return { level: check.level, message: t(check.messageKey, check.params) }
+    return { level: check.level, message: t(check.messageKey, check.params ?? {}) }
   }
 
 
@@ -386,7 +386,7 @@ export function LoginConfigPage() {
                     <span className="text-muted-foreground mr-2 font-mono text-xs">
                       {checkLabel(check, t)}
                     </span>
-                    {t(check.messageKey, check.params)}
+                    {t(check.messageKey, check.params ?? {})}
                   </span>
                 </li>
               )
@@ -471,7 +471,7 @@ export function ThirdPartyConfigPage() {
     if (!form.shows(field)) return null
     const check = issues[field]
     if (!check || check.level === 'pass') return null
-    return { level: check.level, message: t(check.messageKey, check.params) }
+    return { level: check.level, message: t(check.messageKey, check.params ?? {}) }
   }
 
   const patchProvider = (id: OAuthProviderId, partial: Partial<OAuthProviderConfig>) => {
@@ -677,7 +677,7 @@ export function ThirdPartyConfigPage() {
                     <span className="text-muted-foreground mr-2 font-mono text-xs">
                       {checkLabel(check, t)}
                     </span>
-                    {t(check.messageKey, check.params)}
+                    {t(check.messageKey, check.params ?? {})}
                   </span>
                 </li>
               )

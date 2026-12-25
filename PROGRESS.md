@@ -27,6 +27,24 @@
   `lint` 0 error（38 个既有 warning）；`pnpm test` 13 文件 / 144 用例全过；`build` 成功；
   `check:i18n` / `check:i18n:keys` / `check:routes` 通过。
 
+### 依赖巡检升级 + 解除精确锁定（2026-12-25 补记，并入 0.17.3）
+
+- ✅ **19 项待升级全清**，其中首次跨 i18n 两个 major：`i18next` 26.7.2 → **27.2.17**、
+  `react-i18next` 17.1.13 → **18.0.5**（必须联动，后者 peer `i18next >= 27.0.1`）。
+  i18next 27 的 `strictInterpolationChecks` 默认 `true` 抓出 4 处 `t(key, params | undefined)`
+  类型错（全在 `src/features/config/login-config-page.tsx`），统一改为 `check.params ?? {}`；
+  `<Trans>` 使用 0 处、空字符串资源 0 个、`fallbackLng` 已显式声明，其余破坏性变更均不触及。
+- ✅ **解除 6 项精确锁定**（改 `^`，与项目其余依赖一致）：`lucide-react`、`@types/react`、
+  `@types/node`、`shadcn`、`typescript-eslint`、`vitest`。其中 `@types/node` 改 `^24.19.5`
+  仍然安全 —— `checkVersions.hold` **只挡跨 major**，24 线补丁照常升，26 线被挡。
+- ⚠️ **必须保留精确锁定的 2 项**：`typescript`（`npm:@typescript/typescript6@6.0.2`，
+  typescript-eslint 8.77.0 的 peer 仍为 `>=4.8.4 <6.1.0`）、`@typescript/native`
+  （`npm:typescript@7.1.2`，编译器大版本升级必须显式决策，不能随 `pnpm update` 静默跟随）。
+- ✅ **验证**：`pnpm check:versions` 45 个依赖、**待升级 0**（暂缓 1）；`typecheck` / `lint`（0 error，
+  38 既有 warning）/ `test`（144/144）/ `build` 全绿；`check:i18n` / `check:i18n:keys` /
+  `check:routes` / `check:team-routes` / `check:bundle` / `check:versions` 6 项静态 + 5 套浏览器用例
+  （`check:login` / `check:permissions` / `check:filters` / `check:smtp` / `check:account`）全部通过。
+
 ## ✅ v0.17.2 — TypeScript 7.1.1-rc 与依赖巡检升级（2026-12-08）
 
 - **TS 7 编译器切 RC 通道**：`@typescript/native` 由 `typescript@7.1.0-beta` 升到 `7.1.1-rc`（7.1 RC 于 2026-12-04 发布，功能已冻结，官方称两周内出正式版 `7.1.2`）。`typescript`（`@typescript/typescript6@6.0.2`，供 typescript-eslint 解析）保持不动。
